@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>遗忘曲线守护者 · H₂O 球棍模型</title>
+<style>
+  :root{ --bg:#f7f7f7; --card:#fff; --ink:#2b2b2b; --gray:#8c8c8c; --line:#dcdcdc; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif}
+  .wrap{max-width:920px;margin:0 auto;padding:18px}
+  header{display:flex;align-items:baseline;gap:10px;margin-bottom:12px}
+  h1{font-size:16px;font-weight:600;margin:0;letter-spacing:.5px}
+  .sub{font-size:11px;color:var(--gray)}
+  .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:11px;color:var(--gray);margin-bottom:10px}
+  .bar b{color:var(--ink);font-weight:600}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--card)}
+  .seg button{border:0;background:transparent;padding:4px 9px;font-size:11px;cursor:pointer;color:var(--gray);font-family:inherit}
+  .seg button.on{background:var(--ink);color:#fff}
+  .stage{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--card);overflow:hidden}
+  #cv{display:block;width:100%;height:440px}
+  .legend{position:absolute;left:10px;top:8px;font-size:10px;color:var(--gray);line-height:1.7;pointer-events:none}
+  .legend span{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+  .hint{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:10px;color:#b3b3b3;pointer-events:none}
+  .mask{position:fixed;inset:0;background:rgba(255,255,255,.86);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+  .mask.show{display:flex}
+  .quiz{background:var(--card);border:1px solid var(--ink);border-radius:8px;width:100%;max-width:440px;padding:16px}
+  .qhead{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--gray);margin-bottom:10px}
+  .qhead button{border:1px solid var(--line);background:#fff;border-radius:4px;padding:2px 7px;font-size:10px;cursor:pointer;color:var(--gray)}
+  .mol-mini{display:flex;align-items:center;justify-content:center;gap:0;margin-bottom:10px}
+  .atom{border:1px solid var(--gray);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px}
+  .atom.o{width:48px;height:48px;font-size:12px;font-weight:600;background:var(--ink);color:#fff;border-color:var(--ink)}
+  .atom.h{width:36px;height:36px;font-size:10px;background:#fff;color:var(--ink)}
+  .atom small{font-size:7px;font-weight:400;opacity:.7;margin-top:1px}
+  .atom.o small{color:#cfcfcf}
+  .bondline{width:22px;height:1px;background:var(--gray);position:relative}
+  .bondline i{position:absolute;inset:-3px 0;background:repeating-linear-gradient(90deg,var(--gray) 0 2px,transparent 2px 4px);opacity:.6}
+  .qword{font-size:19px;font-weight:600;text-align:center;margin:2px 0}
+  .qipa{font-size:10px;color:var(--gray);text-align:center;margin-bottom:10px;min-height:13px}
+  .opts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .opt{border:1px solid var(--line);background:#fff;border-radius:5px;padding:8px 6px;font-size:12px;cursor:pointer;font-family:inherit;color:var(--ink)}
+  .opt:hover{border-color:var(--gray)}
+  .opt.right{border-color:var(--ink);background:#f2f2f2;font-weight:600}
+  .opt.wrong{border-color:#c9c9c9;color:#a6a6a6;text-decoration:line-through}
+  .overlay{position:fixed;inset:0;background:rgba(255,255,255,.9);display:none;align-items:center;justify-content:center;z-index:30;padding:16px}
+  .overlay.show{display:flex}
+  .card{background:var(--card);border:1px solid var(--ink);border-radius:8px;width:100%;max-width:460px;padding:18px;max-height:86vh;overflow:auto}
+  .card h2{font-size:15px;margin:0 0 8px}
+  .card p{font-size:12px;color:var(--gray);line-height:1.6;margin:0 0 10px}
+  .stat{display:flex;gap:16px;font-size:12px;margin-bottom:10px;color:var(--gray)}
+  .stat b{display:block;font-size:18px;color:var(--ink);font-weight:600}
+  .wronglist{list-style:none;padding:0;margin:0 0 12px;font-size:12px;border-top:1px solid var(--line)}
+  .wronglist li{padding:6px 0;border-bottom:1px solid var(--line)}
+  .wronglist b{font-weight:600}
+  .wronglist em{color:var(--gray);font-style:normal;float:right}
+  .wronglist .empty{color:var(--gray);text-align:center;padding:12px 0}
+  .acts{display:flex;gap:8px}
+  .acts button{flex:1;border:1px solid var(--ink);border-radius:5px;padding:8px;font-size:12px;cursor:pointer;font-family:inherit;background:#fff;color:var(--ink)}
+  .acts button.pri{background:var(--ink);color:#fff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>遗忘曲线守护者</h1>
+    <span class="sub">H₂O 球棍模型 · 词根词缀构词 · 黑白灰极简</span>
+  </header>
+
+  <div class="bar">
+    <span>难度</span>
+    <span class="seg" id="segLv">
+      <button data-v="4" class="on">四级</button>
+      <button data-v="6">六级</button>
+    </span>
+    <span>方向</span>
+    <span class="seg" id="segDir">
+      <button data-d="e2c" class="on">英译中</button>
+      <button data-d="c2e">中译英</button>
+    </span>
+    <span>词根</span>
+    <span class="seg" id="segStrict">
+      <button data-s="0" class="on">全部</button>
+      <button data-s="1">只考可拆</button>
+    </span>
+    <span>得分 <b id="score">0</b></span>
+    <span>连对 <b id="combo">0</b></span>
+    <span>状态 <b id="phase">—</b></span>
+    <span id="clock">30 题</span>
+  </div>
+
+  <div class="stage">
+    <canvas id="cv"></canvas>
+    <div class="legend">
+      <div><span style="background:#2b2b2b"></span>氧 O ＝ 词根（核心概念）</div>
+      <div><span style="background:#fff;border:1px solid #8c8c8c"></span>氢 H ＝ 词缀 / 合成词</div>
+    </div>
+    <div class="hint">点击「液态 / 气态」分子捕捉答题 · 固态晶格不可点</div>
+  </div>
+</div>
+
+<!-- 答题弹窗 -->
+<div class="mask" id="mask">
+  <div class="quiz">
+    <div class="qhead"><span id="qTag">英译中</span><button id="quizClose">关闭</button></div>
+    <div class="mol-mini" id="molMini">
+      <div class="atom h" id="mH1">in<small>H1 词缀</small></div>
+      <div class="bondline"><i></i></div>
+      <div class="atom o" id="mO">spect<small>O 词根</small></div>
+      <div class="bondline"><i></i></div>
+      <div class="atom h" id="mH2">or<small>H2 合成</small></div>
+    </div>
+    <div class="qword" id="qWord">—</div>
+    <div class="qipa" id="qIpa"></div>
+    <div class="opts" id="opts"></div>
+  </div>
+</div>
+
+<!-- 结算 -->
+<div class="overlay" id="overlay">
+  <div class="card">
+    <h2 id="ovTitle">—</h2>
+    <p id="ovDesc"></p>
+    <div class="stat">
+      <div>得分<b id="finalScore">0</b></div>
+      <div>最高连对<b id="finalMax">0</b></div>
+      <div>错词数<b id="finalWrong">0</b></div>
+    </div>
+    <ul class="wronglist" id="wrongList"></ul>
+    <div class="acts">
+      <button id="btnWrong">只练错词</button>
+      <button id="btnWrongMode">错词模式：关</button>
+      <button class="pri" id="restartBtn">再来一轮</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* vocab 内嵌，单文件版无需外部词库 */
+window.VOCAB={"cet4": [{"w": "ambiguous", "p": "/æmˈbɪɡjuəs/", "m": "模棱两可的", "d": ["明确的", "清晰的", "确定的"]}, {"w": "assess", "p": "/əˈses/", "m": "评估", "d": ["忽略", "低估", "放弃"]}, {"w": "assign", "p": "/əˈsaɪn/", "m": "分配，指派", "d": ["收回", "取消", "集中"]}, {"w": "attain", "p": "/əˈteɪn/", "m": "达到，实现", "d": ["失去", "放弃", "落空"]}, {"w": "attribute", "p": "/əˈtrɪbjuːt/", "m": "归因于；属性", "d": ["割裂", "否定", "分离"]}, {"w": "authentic", "p": "/ɔːˈθentɪk/", "m": "真实的，可靠的", "d": ["虚假的", "伪造的", "可疑的"]}, {"w": "boost", "p": "/buːst/", "m": "促进，提高", "d": ["降低", "打击", "削弱"]}, {"w": "cater", "p": "/ˈkeɪtə/", "m": "迎合；提供饮食", "d": ["拒绝", "忽略", "反对"]}, {"w": "cite", "p": "/saɪt/", "m": "引用，引证", "d": ["原创", "捏造", "忽略"]}, {"w": "compensate", "p": "/ˈkɒmpenseɪt/", "m": "补偿，赔偿", "d": ["剥夺", "索取", "拖欠"]}, {"w": "competent", "p": "/ˈkɒmpɪtənt/", "m": "胜任的，有能力的", "d": ["无能的", "外行的", "生疏的"]}, {"w": "comprehensive", "p": "/ˌkɒmprɪˈhensɪv/", "m": "全面的，综合的", "d": ["片面的", "局部的", "零散的"]}, {"w": "compromise", "p": "/ˈkɒmprəmaɪz/", "m": "妥协，折中", "d": ["坚持", "对抗", "僵持"]}, {"w": "conceal", "p": "/kənˈsiːl/", "m": "隐藏，隐瞒", "d": ["暴露", "公开", "揭示"]}, {"w": "confuse", "p": "/kənˈfjuːz/", "m": "使困惑，混淆", "d": ["澄清", "理清", "讲明"]}, {"w": "consent", "p": "/kənˈsent/", "m": "同意，许可", "d": ["拒绝", "反对", "否决"]}, {"w": "constitute", "p": "/ˈkɒnstɪtjuːt/", "m": "构成，组成", "d": ["瓦解", "拆分", "破坏"]}, {"w": "consult", "p": "/kənˈsʌlt/", "m": "咨询，商量", "d": ["独断", "无视", "擅自"]}, {"w": "contract", "p": "/ˈkɒntrækt/", "m": "合同；收缩", "d": ["扩张", "膨胀", "解约"]}, {"w": "contrast", "p": "/ˈkɒntrɑːst/", "m": "对比，对照", "d": ["雷同", "一致", "类比"]}, {"w": "contribute", "p": "/kənˈtrɪbjuːt/", "m": "贡献，捐献", "d": ["索取", "剥夺", "侵占"]}, {"w": "crucial", "p": "/ˈkruːʃl/", "m": "至关重要的", "d": ["无关紧要的", "次要的", "可有可无的"]}, {"w": "decay", "p": "/dɪˈkeɪ/", "m": "腐烂，衰退", "d": ["生长", "繁荣", "振兴"]}, {"w": "deceive", "p": "/dɪˈsiːv/", "m": "欺骗", "d": ["坦诚", "告知", "揭露"]}, {"w": "dedicate", "p": "/ˈdedɪkeɪt/", "m": "奉献，致力于", "d": ["荒废", "敷衍", "推脱"]}, {"w": "deficiency", "p": "/dɪˈfɪʃnsi/", "m": "缺乏，不足", "d": ["充足", "过剩", "丰富"]}, {"w": "deliberate", "p": "/dɪˈlɪbərət/", "m": "故意的；深思熟虑的", "d": ["偶然的", "仓促的", "随意的"]}, {"w": "depict", "p": "/dɪˈpɪkt/", "m": "描绘，描述", "d": ["扭曲", "掩盖", "篡改"]}, {"w": "deprive", "p": "/dɪˈpraɪv/", "m": "剥夺", "d": ["赋予", "给予", "提供"]}, {"w": "despair", "p": "/dɪˈspeə/", "m": "绝望", "d": ["希望", "期待", "信心"]}, {"w": "devote", "p": "/dɪˈvəʊt/", "m": "奉献，投入", "d": ["荒废", "敷衍", "吝惜"]}, {"w": "dilemma", "p": "/dɪˈlemə/", "m": "困境，两难", "d": ["坦途", "顺利", "抉择"]}, {"w": "diminish", "p": "/dɪˈmɪnɪʃ/", "m": "减少，缩小", "d": ["增大", "扩大", "增强"]}, {"w": "discern", "p": "/dɪˈsɜːn/", "m": "辨别，看出", "d": ["混淆", "忽视", "盲从"]}, {"w": "dispose", "p": "/dɪˈspəʊz/", "m": "处理，处置", "d": ["保留", "囤积", "收藏"]}, {"w": "distract", "p": "/dɪˈstrækt/", "m": "使分心", "d": ["集中", "专注", "吸引"]}, {"w": "diverse", "p": "/daɪˈvɜːs/", "m": "多种多样的", "d": ["单一的", "雷同的", "同质的"]}, {"w": "domestic", "p": "/dəˈmestɪk/", "m": "家庭的；国内的", "d": ["国外的", "外国的", "野生的"]}, {"w": "dominant", "p": "/ˈdɒmɪnənt/", "m": "主导的，优势的", "d": ["从属的", "次要的", "弱势的"]}, {"w": "donate", "p": "/dəʊˈneɪt/", "m": "捐赠", "d": ["索取", "收取", "侵占"]}, {"w": "dramatic", "p": "/drəˈmætɪk/", "m": "戏剧性的；显著的", "d": ["平淡的", "微弱的", "寻常的"]}, {"w": "dynamic", "p": "/daɪˈnæmɪk/", "m": "充满活力的；动态的", "d": ["沉闷的", "静态的", "呆板的"]}, {"w": "eager", "p": "/ˈiːɡə/", "m": "渴望的，热切的", "d": ["冷淡的", "勉强的", "不情愿的"]}, {"w": "earnest", "p": "/ˈɜːnɪst/", "m": "认真的，诚挚的", "d": ["草率的", "敷衍的", "轻浮的"]}, {"w": "ease", "p": "/iːz/", "m": "缓和；轻松", "d": ["加剧", "紧张", "困难"]}, {"w": "echo", "p": "/ˈekəʊ/", "m": "回响；附和", "d": ["沉默", "压制", "寂静"]}, {"w": "elaborate", "p": "/ɪˈlæbərət/", "m": "精心制作的；详述", "d": ["简略的", "粗糙的", "草率的"]}, {"w": "embark", "p": "/ɪmˈbɑːk/", "m": "着手；登船", "d": ["结束", "下船", "中止"]}, {"w": "embody", "p": "/ɪmˈbɒdi/", "m": "体现，包含", "d": ["背离", "割裂", "缺失"]}, {"w": "embrace", "p": "/ɪmˈbreɪs/", "m": "拥抱；欣然接受", "d": ["拒绝", "排斥", "推开"]}, {"w": "emerge", "p": "/ɪˈmɜːdʒ/", "m": "出现，浮现", "d": ["消失", "隐没", "消退"]}, {"w": "emit", "p": "/ɪˈmɪt/", "m": "发出，排放", "d": ["吸收", "吸入", "接收"]}, {"w": "endeavor", "p": "/ɪnˈdevə/", "m": "努力，尽力", "d": ["放弃", "懈怠", "敷衍"]}, {"w": "enhance", "p": "/ɪnˈhɑːns/", "m": "提高，增强", "d": ["削弱", "降低", "损害"]}, {"w": "enlarge", "p": "/ɪnˈlɑːdʒ/", "m": "扩大，放大", "d": ["缩小", "缩减", "压缩"]}, {"w": "enlighten", "p": "/ɪnˈlaɪtn/", "m": "启发，开导", "d": ["蒙蔽", "误导", "迷惑"]}, {"w": "enroll", "p": "/ɪnˈrəʊl/", "m": "注册，报名", "d": ["退学", "退出", "注销"]}, {"w": "enterprise", "p": "/ˈentəpraɪz/", "m": "企业；事业", "d": ["个人", "消遣", "业余"]}, {"w": "entertain", "p": "/ˌentəˈteɪn/", "m": "使娱乐；招待", "d": ["使厌烦", "冷落", "怠慢"]}, {"w": "enthusiasm", "p": "/ɪnˈθjuːziæzəm/", "m": "热情", "d": ["冷淡", "漠然", "厌倦"]}, {"w": "entitle", "p": "/ɪnˈtaɪtl/", "m": "给予权利；命名", "d": ["剥夺", "取消", "褫夺"]}, {"w": "equivalent", "p": "/ɪˈkwɪvələnt/", "m": "相等的，等价物", "d": ["不等的", "悬殊的", "对立的"]}, {"w": "erode", "p": "/ɪˈrəʊd/", "m": "侵蚀，腐蚀", "d": ["加固", "保护", "巩固"]}, {"w": "evaluate", "p": "/ɪˈvæljueɪt/", "m": "评价，评估", "d": ["忽视", "低估", "妄断"]}, {"w": "evaporate", "p": "/ɪˈvæpəreɪt/", "m": "蒸发；消失", "d": ["凝结", "聚集", "出现"]}, {"w": "evoke", "p": "/ɪˈvəʊk/", "m": "唤起，引起", "d": ["平息", "压制", "抹去"]}, {"w": "exaggerate", "p": "/ɪɡˈzædʒəreɪt/", "m": "夸大，夸张", "d": ["淡化", "低估", "如实"]}, {"w": "exceed", "p": "/ɪkˈsiːd/", "m": "超过，超出", "d": ["不足", "低于", "未达"]}, {"w": "exclude", "p": "/ɪkˈskluːd/", "m": "排除，排斥", "d": ["包括", "接纳", "容纳"]}, {"w": "execute", "p": "/ˈeksɪkjuːt/", "m": "执行，实施", "d": ["放弃", "中止", "拖延"]}, {"w": "exert", "p": "/ɪɡˈzɜːt/", "m": "运用，施加", "d": ["放松", "松懈", "懈怠"]}, {"w": "exhaust", "p": "/ɪɡˈzɔːst/", "m": "耗尽；使筋疲力尽", "d": ["补充", "恢复", "蓄满"]}, {"w": "exhibit", "p": "/ɪɡˈzɪbɪt/", "m": "展出，显示", "d": ["隐藏", "藏匿", "收藏"]}, {"w": "expand", "p": "/ɪkˈspænd/", "m": "扩张，膨胀", "d": ["收缩", "压缩", "缩减"]}, {"w": "expel", "p": "/ɪkˈspel/", "m": "驱逐，开除", "d": ["接纳", "招收", "留用"]}, {"w": "expend", "p": "/ɪkˈspend/", "m": "花费，消耗", "d": ["节约", "储存", "积蓄"]}, {"w": "expire", "p": "/ɪkˈspaɪə/", "m": "到期，期满", "d": ["生效", "续期", "开始"]}, {"w": "exploit", "p": "/ɪkˈsplɔɪt/", "m": "开发；剥削", "d": ["保护", "珍惜", "闲置"]}, {"w": "extinct", "p": "/ɪkˈstɪŋkt/", "m": "灭绝的", "d": ["现存的", "繁衍的", "兴盛的"]}, {"w": "extract", "p": "/ɪkˈstrækt/", "m": "提取，摘录", "d": ["插入", "注入", "混入"]}, {"w": "fabricate", "p": "/ˈfæbrɪkeɪt/", "m": "制造；捏造", "d": ["拆毁", "揭穿", "如实"]}, {"w": "facilitate", "p": "/fəˈsɪlɪteɪt/", "m": "促进，使便利", "d": ["阻碍", "妨碍", "拖累"]}, {"w": "fascinate", "p": "/ˈfæsɪneɪt/", "m": "使着迷", "d": ["使厌烦", "使反感", "疏远"]}, {"w": "feasible", "p": "/ˈfiːzəbl/", "m": "可行的", "d": ["不可行的", "不切实际的", "空想的"]}, {"w": "fertile", "p": "/ˈfɜːtaɪl/", "m": "肥沃的；多产的", "d": ["贫瘠的", "荒芜的", "不育的"]}, {"w": "flaw", "p": "/flɔː/", "m": "缺陷，瑕疵", "d": ["优点", "长处", "完美"]}, {"w": "flourish", "p": "/ˈflʌrɪʃ/", "m": "繁荣，茂盛", "d": ["衰败", "枯萎", "萧条"]}, {"w": "fluctuate", "p": "/ˈflʌktʃueɪt/", "m": "波动，起伏", "d": ["稳定", "持平", "固定"]}, {"w": "foster", "p": "/ˈfɒstə/", "m": "培养，促进", "d": ["压制", "阻碍", "扼杀"]}, {"w": "fraction", "p": "/ˈfrækʃn/", "m": "小部分；分数", "d": ["整体", "全部", "大部"]}, {"w": "fragment", "p": "/ˈfræɡmənt/", "m": "碎片", "d": ["整体", "全部", "完整"]}, {"w": "fulfill", "p": "/fʊlˈfɪl/", "m": "履行，实现", "d": ["违背", "落空", "辜负"]}, {"w": "generate", "p": "/ˈdʒenəreɪt/", "m": "产生，生成", "d": ["消除", "阻止", "消灭"]}, {"w": "genuine", "p": "/ˈdʒenjuɪn/", "m": "真实的，真诚的", "d": ["虚假的", "伪造的", "虚伪的"]}, {"w": "gesture", "p": "/ˈdʒestʃə/", "m": "手势，姿态", "d": ["言语", "沉默", "表情"]}, {"w": "glimpse", "p": "/ɡlɪmps/", "m": "瞥见", "d": ["凝视", "注视", "审视"]}, {"w": "glitter", "p": "/ˈɡlɪtə/", "m": "闪耀", "d": ["黯淡", "昏暗", "暗淡"]}, {"w": "gloomy", "p": "/ˈɡluːmi/", "m": "阴沉的，忧郁的", "d": ["明媚的", "开朗的", "欢快的"]}, {"w": "gorgeous", "p": "/ˈɡɔːdʒəs/", "m": "华丽的，极美的", "d": ["丑陋的", "朴素的", "平凡的"]}, {"w": "grasp", "p": "/ɡrɑːsp/", "m": "抓住；理解", "d": ["放开", "误解", "松开"]}, {"w": "gravity", "p": "/ˈɡrævəti/", "m": "重力；严重性", "d": ["轻盈", "轻微", "轻松"]}, {"w": "grief", "p": "/ɡriːf/", "m": "悲伤", "d": ["喜悦", "欢乐", "欣慰"]}, {"w": "grind", "p": "/ɡraɪnd/", "m": "磨碎，碾碎", "d": ["拼接", "组装", "凝聚"]}, {"w": "harass", "p": "/ˈhærəs/", "m": "骚扰", "d": ["安抚", "慰藉", "保护"]}, {"w": "harden", "p": "/ˈhɑːdn/", "m": "变硬，使坚强", "d": ["软化", "变软", "柔化"]}, {"w": "harmony", "p": "/ˈhɑːməni/", "m": "和谐，融洽", "d": ["冲突", "不和", "矛盾"]}, {"w": "harsh", "p": "/hɑːʃ/", "m": "严酷的；刺耳的", "d": ["温和的", "柔和的", "宽松的"]}, {"w": "haste", "p": "/heɪst/", "m": "匆忙", "d": ["从容", "缓慢", "悠闲"]}, {"w": "haul", "p": "/hɔːl/", "m": "拖，拉", "d": ["推", "放", "扔"]}, {"w": "haunt", "p": "/hɔːnt/", "m": "萦绕，常出没", "d": ["消失", "遗忘", "离开"]}, {"w": "hence", "p": "/hens/", "m": "因此；从此", "d": ["然而", "但是", "反之"]}, {"w": "heritage", "p": "/ˈherɪtɪdʒ/", "m": "遗产", "d": ["损失", "丢弃", "丧失"]}, {"w": "hierarchy", "p": "/ˈhaɪərɑːki/", "m": "等级制度", "d": ["平等", "无序", "混乱"]}, {"w": "highlight", "p": "/ˈhaɪlaɪt/", "m": "强调，突出", "d": ["淡化", "忽略", "抹杀"]}, {"w": "hinder", "p": "/ˈhɪndə/", "m": "阻碍", "d": ["促进", "帮助", "推动"]}, {"w": "hinge", "p": "/hɪndʒ/", "m": "铰链；取决于", "d": ["无关", "割裂", "脱离"]}, {"w": "horizon", "p": "/həˈraɪzn/", "m": "地平线；视野", "d": ["眼前", "咫尺", "近处"]}, {"w": "hostile", "p": "/ˈhɒstaɪl/", "m": "敌对的，有敌意的", "d": ["友好的", "友善的", "亲切的"]}, {"w": "humble", "p": "/ˈhʌmbl/", "m": "谦逊的；卑微的", "d": ["傲慢的", "高傲的", "显赫的"]}, {"w": "humidity", "p": "/hjuːˈmɪdəti/", "m": "湿度", "d": ["干燥", "温度", "气候"]}, {"w": "hypothesis", "p": "/haɪˈpɒθəsɪs/", "m": "假设，假说", "d": ["事实", "结论", "定论"]}, {"w": "identical", "p": "/aɪˈdentɪkl/", "m": "完全相同的", "d": ["不同的", "相异的", "各异的"]}, {"w": "identify", "p": "/aɪˈdentɪfaɪ/", "m": "识别，确认", "d": ["混淆", "忽略", "误认"]}, {"w": "ignorance", "p": "/ˈɪɡnərəns/", "m": "无知", "d": ["知识", "见识", "博学"]}, {"w": "imitate", "p": "/ˈɪmɪteɪt/", "m": "模仿", "d": ["创新", "原创", "发明"]}, {"w": "immense", "p": "/ɪˈmens/", "m": "巨大的", "d": ["微小的", "渺小的", "狭小的"]}, {"w": "immune", "p": "/ɪˈmjuːn/", "m": "免疫的；免除的", "d": ["易感的", "受制的", "susceptible"]}, {"w": "impart", "p": "/ɪmˈpɑːt/", "m": "传授，告知", "d": ["隐瞒", "扣留", "剥夺"]}, {"w": "imperative", "p": "/ɪmˈperətɪv/", "m": "必要的；祈使的", "d": ["可有可无的", "随意的", "选择性的"]}, {"w": "implement", "p": "/ˈɪmplɪment/", "m": "实施，工具", "d": ["放弃", "中止", "拖延"]}, {"w": "implication", "p": "/ˌɪmplɪˈkeɪʃn/", "m": "暗示；含义", "d": ["明示", "表面", "直白"]}, {"w": "implicit", "p": "/ɪmˈplɪsɪt/", "m": "含蓄的；隐含的", "d": ["明确的", "直白的", "公开的"]}, {"w": "impose", "p": "/ɪmˈpəʊz/", "m": "强加；征收", "d": ["免除", "自愿", "撤销"]}, {"w": "incentive", "p": "/ɪnˈsentɪv/", "m": "动机，刺激", "d": ["阻碍", "阻力", "打击"]}, {"w": "incidence", "p": "/ˈɪnsɪdəns/", "m": "发生率", "d": ["总量", "比例", "频率"]}, {"w": "incline", "p": "/ɪnˈklaɪn/", "m": "倾向；倾斜", "d": ["抗拒", "抵触", "反感"]}, {"w": "incorporate", "p": "/ɪnˈkɔːpəreɪt/", "m": "合并，纳入", "d": ["排除", "剔除", "分离"]}, {"w": "indispensable", "p": "/ˌɪndɪˈspensəbl/", "m": "不可或缺的", "d": ["多余的", "可有可无的", "无关紧要的"]}, {"w": "induce", "p": "/ɪnˈdjuːs/", "m": "诱导，引起", "d": ["阻止", "劝阻", "抑制"]}, {"w": "indulge", "p": "/ɪnˈdʌldʒ/", "m": "放纵，沉溺", "d": ["克制", "约束", "节制"]}, {"w": "inertia", "p": "/ɪˈnɜːʃə/", "m": "惯性；惰性", "d": ["活力", "干劲", "主动"]}, {"w": "inevitable", "p": "/ɪnˈevɪtəbl/", "m": "不可避免的", "d": ["可避免的", "偶然的", "罕见的"]}, {"w": "infectious", "p": "/ɪnˈfekʃəs/", "m": "传染性的", "d": ["非传染的", "健康的", "免疫的"]}, {"w": "infer", "p": "/ɪnˈfɜː/", "m": "推断", "d": ["臆断", "武断", "断言"]}, {"w": "inferior", "p": "/ɪnˈfɪəriə/", "m": "劣等的，下级的", "d": ["优越的", "上等的", "高级的"]}, {"w": "inflation", "p": "/ɪnˈfleɪʃn/", "m": "通货膨胀", "d": ["紧缩", "贬值", "通缩"]}, {"w": "inhabit", "p": "/ɪnˈhæbɪt/", "m": "居住于", "d": ["离开", "搬离", "迁徙"]}, {"w": "inhale", "p": "/ɪnˈheɪl/", "m": "吸入", "d": ["呼出", "排出", "吐出"]}, {"w": "inherit", "p": "/ɪnˈherɪt/", "m": "继承", "d": ["丧失", "让渡", "剥夺"]}, {"w": "inhibit", "p": "/ɪnˈhɪbɪt/", "m": "抑制，阻碍", "d": ["促进", "激发", "鼓励"]}, {"w": "initial", "p": "/ɪˈnɪʃl/", "m": "最初的", "d": ["最后的", "最终的", "后来的"]}, {"w": "initiate", "p": "/ɪˈnɪʃieɪt/", "m": "发起，开始", "d": ["终止", "结束", "中止"]}, {"w": "inject", "p": "/ɪnˈdʒekt/", "m": "注射，注入", "d": ["抽出", "抽取", "拔除"]}, {"w": "injury", "p": "/ˈɪndʒəri/", "m": "伤害，损伤", "d": ["保护", "救助", "痊愈"]}, {"w": "inland", "p": "/ˈɪnlənd/", "m": "内陆的", "d": ["沿海的", "海外的", "岛屿的"]}, {"w": "innovation", "p": "/ˌɪnəˈveɪʃn/", "m": "创新", "d": ["守旧", "模仿", "复制"]}, {"w": "insight", "p": "/ˈɪnsaɪt/", "m": "洞察力，见解", "d": ["盲目", "无知", "浅见"]}, {"w": "inspect", "p": "/ɪnˈspekt/", "m": "检查，视察", "d": ["忽略", "遗漏", "放任"]}, {"w": "inspire", "p": "/ɪnˈspaɪə/", "m": "鼓舞，启发", "d": ["打击", "消沉", "泄气"]}, {"w": "install", "p": "/ɪnˈstɔːl/", "m": "安装；任命", "d": ["拆卸", "卸载", "解除"]}, {"w": "instant", "p": "/ˈɪnstənt/", "m": "立即的；瞬间", "d": ["缓慢的", "持久的", "长期的"]}, {"w": "instinct", "p": "/ˈɪnstɪŋkt/", "m": "本能", "d": ["后天", "习得", "理性"]}, {"w": "institute", "p": "/ˈɪnstɪtjuːt/", "m": "机构；设立", "d": ["解散", "废除", "撤销"]}, {"w": "instrument", "p": "/ˈɪnstrəmənt/", "m": "工具；乐器", "d": ["玩具", "摆设", "装饰"]}, {"w": "insulate", "p": "/ˈɪnsjuleɪt/", "m": "隔离，绝缘", "d": ["连通", "暴露", "接触"]}, {"w": "intake", "p": "/ˈɪnteɪk/", "m": "摄入；吸入", "d": ["排出", "输出", "排放"]}, {"w": "integrate", "p": "/ˈɪntɪɡreɪt/", "m": "整合，融合", "d": ["拆分", "割裂", "分裂"]}, {"w": "intensify", "p": "/ɪnˈtensɪfaɪ/", "m": "加强，加剧", "d": ["减弱", "缓和", "淡化"]}, {"w": "intent", "p": "/ɪnˈtent/", "m": "意图；专注的", "d": ["无意", "分心", "散漫"]}, {"w": "interact", "p": "/ˌɪntərˈækt/", "m": "互动", "d": ["孤立", "隔绝", "独立"]}, {"w": "interfere", "p": "/ˌɪntəˈfɪə/", "m": "干涉，干扰", "d": ["协助", "配合", "放任"]}, {"w": "interim", "p": "/ˈɪntərɪm/", "m": "临时的；过渡期", "d": ["永久的", "最终的", "长期的"]}, {"w": "intermittent", "p": "/ˌɪntəˈmɪtənt/", "m": "间歇的", "d": ["持续的", "连续的", "不断的"]}, {"w": "interpret", "p": "/ɪnˈtɜːprɪt/", "m": "解释；口译", "d": ["曲解", "误译", "隐瞒"]}, {"w": "intervene", "p": "/ˌɪntəˈviːn/", "m": "干预，介入", "d": ["放任", "旁观", "退出"]}, {"w": "intimate", "p": "/ˈɪntɪmət/", "m": "亲密的；暗示", "d": ["疏远的", "冷淡的", "生疏的"]}, {"w": "intricate", "p": "/ˈɪntrɪkət/", "m": "错综复杂的", "d": ["简单的", "直白的", "浅显的"]}, {"w": "intrinsic", "p": "/ɪnˈtrɪnzɪk/", "m": "固有的，内在的", "d": ["外在的", "表面的", "附加的"]}, {"w": "intuition", "p": "/ˌɪntjuˈɪʃn/", "m": "直觉", "d": ["推理", "分析", "论证"]}, {"w": "invade", "p": "/ɪnˈveɪd/", "m": "入侵，侵略", "d": ["撤退", "保卫", "放弃"]}, {"w": "inventory", "p": "/ˈɪnvəntri/", "m": "库存，清单", "d": ["缺货", "空白", "遗漏"]}, {"w": "invert", "p": "/ɪnˈvɜːt/", "m": "倒置，颠倒", "d": ["保持", "正置", "维持"]}, {"w": "investigate", "p": "/ɪnˈvestɪɡeɪt/", "m": "调查", "d": ["忽略", "掩盖", "放过"]}, {"w": "invisible", "p": "/ɪnˈvɪzəbl/", "m": "看不见的", "d": ["可见的", "明显的", "显眼的"]}, {"w": "invoke", "p": "/ɪnˈvəʊk/", "m": "援引；唤起", "d": ["搁置", "放弃", "压制"]}, {"w": "involve", "p": "/ɪnˈvɒlv/", "m": "涉及，包含", "d": ["排除", "无关", "割裂"]}, {"w": "irony", "p": "/ˈaɪrəni/", "m": "讽刺，反讽", "d": ["直白", "正经", "认真"]}, {"w": "irrigate", "p": "/ˈɪrɪɡeɪt/", "m": "灌溉", "d": ["干涸", "排水", "枯竭"]}, {"w": "isolate", "p": "/ˈaɪsəleɪt/", "m": "隔离，孤立", "d": ["融合", "接触", "团结"]}, {"w": "jeopardize", "p": "/ˈdʒepədaɪz/", "m": "危及，损害", "d": ["保护", "保障", "维护"]}, {"w": "junction", "p": "/ˈdʒʌŋkʃn/", "m": "交叉点，连接", "d": ["分离", "断开", "岔口"]}, {"w": "justify", "p": "/ˈdʒʌstɪfaɪ/", "m": "证明…正当", "d": ["指责", "否认", "推翻"]}, {"w": "keen", "p": "/kiːn/", "m": "热衷的；敏锐的", "d": ["冷淡的", "迟钝的", "漠然的"]}, {"w": "kidnap", "p": "/ˈkɪdnæp/", "m": "绑架", "d": ["释放", "解救", "归还"]}, {"w": "legislation", "p": "/ˌledʒɪsˈleɪʃn/", "m": "立法，法规", "d": ["废止", "违法", "无序"]}, {"w": "legitimate", "p": "/lɪˈdʒɪtɪmət/", "m": "合法的，合理的", "d": ["非法的", "不正当的", "无理的"]}, {"w": "leisure", "p": "/ˈleʒə/", "m": "闲暇", "d": ["忙碌", "工作", "繁忙"]}, {"w": "liability", "p": "/ˌlaɪəˈbɪləti/", "m": "责任；债务", "d": ["资产", "权利", "豁免"]}, {"w": "liable", "p": "/ˈlaɪəbl/", "m": "负有责任的；易于…的", "d": ["免责的", "无关的", "不易的"]}, {"w": "linger", "p": "/ˈlɪŋɡə/", "m": "逗留，徘徊", "d": ["离开", "离去", "消散"]}, {"w": "magnificent", "p": "/mæɡˈnɪfɪsnt/", "m": "壮丽的，宏伟的", "d": ["简陋的", "平凡的", "渺小的"]}, {"w": "magnitude", "p": "/ˈmæɡnɪtjuːd/", "m": "重要性；量级", "d": ["微不足道", "渺小", "微末"]}, {"w": "maintenance", "p": "/ˈmeɪntənəns/", "m": "维护，保养", "d": ["破坏", "荒废", "失修"]}, {"w": "manipulate", "p": "/məˈnɪpjuleɪt/", "m": "操纵，控制", "d": ["放任", "服从", "顺其自然"]}, {"w": "marvel", "p": "/ˈmɑːvl/", "m": "惊叹；奇迹", "d": ["冷漠", "平淡", "寻常"]}, {"w": "massacre", "p": "/ˈmæsəkə/", "m": "大屠杀", "d": ["拯救", "保护", "救援"]}, {"w": "mature", "p": "/məˈtʃʊə/", "m": "成熟的", "d": ["幼稚的", "未熟的", "青涩的"]}, {"w": "maximum", "p": "/ˈmæksɪməm/", "m": "最大的；最大值", "d": ["最小的", "最低的", "极小值"]}, {"w": "medieval", "p": "/ˌmediˈiːvl/", "m": "中世纪的", "d": ["现代的", "当代的", "未来的"]}, {"w": "menace", "p": "/ˈmenəs/", "m": "威胁", "d": ["安抚", "保护", "安全"]}, {"w": "merge", "p": "/mɜːdʒ/", "m": "合并，融合", "d": ["拆分", "分离", "分裂"]}, {"w": "metaphor", "p": "/ˈmetəfɔː/", "m": "隐喻", "d": ["直述", "写实", "本义"]}, {"w": "methodical", "p": "/məˈθɒdɪkl/", "m": "有条理的", "d": ["杂乱的", "随性的", "无序的"]}, {"w": "minimal", "p": "/ˈmɪnɪml/", "m": "最小的，极少的", "d": ["最大的", "大量的", "丰富的"]}, {"w": "minimize", "p": "/ˈmɪnɪmaɪz/", "m": "使最小化", "d": ["最大化", "扩大", "放大"]}, {"w": "miracle", "p": "/ˈmɪrəkl/", "m": "奇迹", "d": ["寻常", "必然", "灾难"]}, {"w": "mischief", "p": "/ˈmɪstʃɪf/", "m": "恶作剧；损害", "d": ["乖巧", "守法", "善行"]}, {"w": "moderate", "p": "/ˈmɒdərət/", "m": "适度的；温和的", "d": ["极端的", "激烈的", "过度的"]}, {"w": "modest", "p": "/ˈmɒdɪst/", "m": "谦虚的；适度的", "d": ["骄傲的", "夸耀的", "过度的"]}, {"w": "module", "p": "/ˈmɒdjuːl/", "m": "模块，单元", "d": ["整体", "全部", "综合体"]}, {"w": "momentum", "p": "/məˈmentəm/", "m": "势头，动力", "d": ["停滞", "衰减", "乏力"]}, {"w": "monopoly", "p": "/məˈnɒpəli/", "m": "垄断", "d": ["竞争", "开放", "共享"]}, {"w": "mourn", "p": "/mɔːn/", "m": "哀悼", "d": ["庆祝", "欢庆", "喜悦"]}, {"w": "multiple", "p": "/ˈmʌltɪpl/", "m": "多个的，多重的", "d": ["单一的", "单个的", "独一的"]}, {"w": "municipal", "p": "/mjuːˈnɪsɪpl/", "m": "市政的", "d": ["私人的", "国家的", "乡村的"]}, {"w": "mute", "p": "/mjuːt/", "m": "沉默的；哑的", "d": ["喧闹的", "响亮的", "健谈的"]}, {"w": "mutual", "p": "/ˈmjuːtʃuəl/", "m": "相互的，共同的", "d": ["单方面的", "各自的", "对立的"]}, {"w": "naive", "p": "/naɪˈiːv/", "m": "天真的，幼稚的", "d": ["老练的", "世故的", "成熟的"]}, {"w": "narrative", "p": "/ˈnærətɪv/", "m": "叙述，故事", "d": ["沉默", "记录", "实证"]}, {"w": "negotiate", "p": "/nɪˈɡəʊʃieɪt/", "m": "谈判，协商", "d": ["对抗", "僵持", "独断"]}, {"w": "nominal", "p": "/ˈnɒmɪnl/", "m": "名义上的；象征性的", "d": ["实际的", "实质的", "巨额的"]}, {"w": "nominate", "p": "/ˈnɒmɪneɪt/", "m": "提名，任命", "d": ["撤职", "罢免", "取消"]}, {"w": "notable", "p": "/ˈnəʊtəbl/", "m": "显著的，著名的", "d": ["默默无闻的", "普通的", "平凡的"]}, {"w": "notion", "p": "/ˈnəʊʃn/", "m": "概念，想法", "d": ["事实", "现实", "实物"]}, {"w": "nourish", "p": "/ˈnʌrɪʃ/", "m": "滋养，养育", "d": ["损害", "削弱", "摧残"]}, {"w": "novelty", "p": "/ˈnɒvlti/", "m": "新奇；新颖事物", "d": ["陈旧", "惯例", "老套"]}, {"w": "nuisance", "p": "/ˈnjuːsns/", "m": "讨厌的人或事", "d": ["悦耳", "恩惠", "乐事"]}, {"w": "numerous", "p": "/ˈnjuːmərəs/", "m": "众多的", "d": ["稀少的", "寥寥无几的", "少量的"]}, {"w": "obedient", "p": "/əˈbiːdiənt/", "m": "顺从的", "d": ["反抗的", "倔强的", "违抗的"]}, {"w": "obligation", "p": "/ˌɒblɪˈɡeɪʃn/", "m": "义务，责任", "d": ["权利", "豁免", "自由"]}, {"w": "obscure", "p": "/əbˈskjʊə/", "m": "模糊的；鲜为人知的", "d": ["著名的", "清晰的", "显赫的"]}, {"w": "obsess", "p": "/əbˈses/", "m": "使痴迷，困扰", "d": ["淡忘", "释怀", "无视"]}, {"w": "obsolete", "p": "/ˈɒbsəliːt/", "m": "废弃的，过时的", "d": ["现代的", "流行的", "先进的"]}, {"w": "obstacle", "p": "/ˈɒbstəkl/", "m": "障碍", "d": ["帮助", "便利", "通道"]}, {"w": "obstruct", "p": "/əbˈstrʌkt/", "m": "阻碍，阻塞", "d": ["疏通", "促进", "协助"]}, {"w": "occupation", "p": "/ˌɒkjuˈpeɪʃn/", "m": "职业；占领", "d": ["失业", "空闲", "撤离"]}, {"w": "occurrence", "p": "/əˈkʌrəns/", "m": "发生；事件", "d": ["消失", "未发生", "缺席"]}, {"w": "offset", "p": "/ˈɒfset/", "m": "抵消，补偿", "d": ["加重", "加剧", "扩大"]}, {"w": "offspring", "p": "/ˈɒfsprɪŋ/", "m": "后代，子女", "d": ["祖先", "前辈", "先人"]}, {"w": "opponent", "p": "/əˈpəʊnənt/", "m": "对手，反对者", "d": ["盟友", "同伴", "支持者"]}, {"w": "opportunity", "p": "/ˌɒpəˈtjuːnəti/", "m": "机会", "d": ["困境", "危机", "绝境"]}, {"w": "optimistic", "p": "/ˌɒptɪˈmɪstɪk/", "m": "乐观的", "d": ["悲观的", "消极的", "沮丧的"]}, {"w": "option", "p": "/ˈɒpʃn/", "m": "选择", "d": ["强制", "必然", "强迫"]}, {"w": "orient", "p": "/ˈɔːrient/", "m": "确定方向；朝向", "d": ["迷失", "偏离", "困惑"]}, {"w": "origin", "p": "/ˈɒrɪdʒɪn/", "m": "起源，出身", "d": ["终点", "结局", "结果"]}, {"w": "outcome", "p": "/ˈaʊtkʌm/", "m": "结果", "d": ["起因", "前提", "开端"]}, {"w": "outstanding", "p": "/aʊtˈstændɪŋ/", "m": "杰出的；未解决的", "d": ["平庸的", "普通的", "已解决的"]}, {"w": "overall", "p": "/ˈəʊvərɔːl/", "m": "总体的", "d": ["局部的", "个别的", "细节的"]}, {"w": "overcome", "p": "/ˌəʊvəˈkʌm/", "m": "克服", "d": ["屈服", "认输", "放弃"]}, {"w": "overlook", "p": "/ˌəʊvəˈlʊk/", "m": "忽略；俯瞰", "d": ["重视", "关注", "细查"]}, {"w": "overwhelm", "p": "/ˌəʊvəˈwelm/", "m": "压倒，使不知所措", "d": ["轻描淡写", "从容应对", "化解"]}, {"w": "owe", "p": "/əʊ/", "m": "欠；归功于", "d": ["还清", "偿还", "抵债"]}, {"w": "pace", "p": "/peɪs/", "m": "步伐，节奏", "d": ["停滞", "静止", "停顿"]}, {"w": "panel", "p": "/ˈpænl/", "m": "小组；面板", "d": ["个人", "单体", "整体"]}, {"w": "paradox", "p": "/ˈpærədɒks/", "m": "悖论，矛盾", "d": ["常理", "共识", "通则"]}, {"w": "parallel", "p": "/ˈpærəlel/", "m": "平行的；相似的", "d": ["相交的", "对立的", "迥异的"]}, {"w": "particular", "p": "/pəˈtɪkjələ/", "m": "特定的；挑剔的", "d": ["笼统的", "随意的", "一般的"]}, {"w": "passion", "p": "/ˈpæʃn/", "m": "激情，热情", "d": ["冷漠", "冷淡", "无感"]}, {"w": "passive", "p": "/ˈpæsɪv/", "m": "被动的，消极的", "d": ["主动的", "积极的", "踊跃的"]}, {"w": "pasture", "p": "/ˈpɑːstʃə/", "m": "牧场", "d": ["荒漠", "农田", "废墟"]}, {"w": "patent", "p": "/ˈpeɪtnt/", "m": "专利；明显的", "d": ["公开", "普通", "无专利"]}, {"w": "patience", "p": "/ˈpeɪʃns/", "m": "耐心", "d": ["急躁", "不耐烦", "焦躁"]}, {"w": "peculiar", "p": "/pɪˈkjuːliə/", "m": "奇怪的；独特的", "d": ["普通的", "常见的", "平常的"]}, {"w": "penalty", "p": "/ˈpenəlti/", "m": "处罚，罚款", "d": ["奖励", "奖赏", "表彰"]}, {"w": "permanent", "p": "/ˈpɜːmənənt/", "m": "永久的", "d": ["临时的", "短暂的", "暂时的"]}, {"w": "permit", "p": "/pəˈmɪt/", "m": "允许，许可", "d": ["禁止", "拒绝", "阻止"]}, {"w": "persist", "p": "/pəˈsɪst/", "m": "坚持，持续", "d": ["放弃", "中止", "退缩"]}, {"w": "perspective", "p": "/pəˈspektɪv/", "m": "观点，视角", "d": ["盲目", "偏见", "狭隘"]}, {"w": "persuade", "p": "/pəˈsweɪd/", "m": "说服", "d": ["劝阻", "动摇", "反驳"]}, {"w": "pessimistic", "p": "/ˌpesɪˈmɪstɪk/", "m": "悲观的", "d": ["乐观的", "积极的", "开明的"]}, {"w": "phase", "p": "/feɪz/", "m": "阶段，时期", "d": ["整体", "全程", "终局"]}, {"w": "phenomenon", "p": "/fəˈnɒmɪnən/", "m": "现象", "d": ["本质", "内在", "实质"]}, {"w": "philosophy", "p": "/fɪˈlɒsəfi/", "m": "哲学；理念", "d": ["技术", "实操", "技艺"]}, {"w": "physical", "p": "/ˈfɪzɪkl/", "m": "身体的；物质的", "d": ["精神的", "心理的", "虚拟的"]}, {"w": "pierce", "p": "/pɪəs/", "m": "刺穿，穿透", "d": ["封堵", "堵塞", "闭合"]}, {"w": "pillar", "p": "/ˈpɪlə/", "m": "柱子；支柱", "d": ["累赘", "负担", "配角"]}, {"w": "pioneer", "p": "/ˌpaɪəˈnɪə/", "m": "先驱，先锋", "d": ["追随者", "后来者", "模仿者"]}, {"w": "plateau", "p": "/ˈplætəʊ/", "m": "高原；平稳期", "d": ["低谷", "山峰", "激增"]}, {"w": "plausible", "p": "/ˈplɔːzəbl/", "m": "似乎合理的", "d": ["荒谬的", "牵强的", "离谱的"]}, {"w": "pledge", "p": "/pledʒ/", "m": "承诺，保证", "d": ["违背", "食言", "反悔"]}, {"w": "plot", "p": "/plɒt/", "m": "情节；阴谋", "d": ["平淡", "直白", "明面"]}, {"w": "plunge", "p": "/plʌndʒ/", "m": "跳入；暴跌", "d": ["攀升", "上涨", "崛起"]}, {"w": "polish", "p": "/ˈpɒlɪʃ/", "m": "擦亮，润色", "d": ["弄脏", "粗糙", "毁损"]}, {"w": "poll", "p": "/pəʊl/", "m": "民意调查；投票", "d": ["臆测", "孤例", "独断"]}, {"w": "pollute", "p": "/pəˈluːt/", "m": "污染", "d": ["净化", "清洁", "治理"]}, {"w": "populous", "p": "/ˈpɒpjələs/", "m": "人口稠密的", "d": ["稀少的", "荒凉的", "空旷的"]}, {"w": "portable", "p": "/ˈpɔːtəbl/", "m": "便携的", "d": ["笨重的", "固定的", "庞大的"]}, {"w": "portion", "p": "/ˈpɔːʃn/", "m": "部分，一份", "d": ["整体", "全部", "总和"]}, {"w": "portray", "p": "/pɔːˈtreɪ/", "m": "描绘，刻画", "d": ["扭曲", "篡改", "抹黑"]}, {"w": "pose", "p": "/pəʊz/", "m": "造成；摆姿势", "d": ["消除", "解决", "化解"]}, {"w": "positive", "p": "/ˈpɒzətɪv/", "m": "积极的；肯定的", "d": ["消极的", "否定的", "悲观的"]}, {"w": "possess", "p": "/pəˈzes/", "m": "拥有，具有", "d": ["失去", "欠缺", "匮乏"]}, {"w": "postpone", "p": "/pəˈspəʊn/", "m": "推迟", "d": ["提前", "如期", "加速"]}, {"w": "potential", "p": "/pəˈtenʃl/", "m": "潜在的；潜力", "d": ["现实的", "既成的", "无望"]}, {"w": "practical", "p": "/ˈpræktɪkl/", "m": "实用的，实际的", "d": ["理论的", "空想的", "不切实际的"]}, {"w": "precaution", "p": "/prɪˈkɔːʃn/", "m": "预防措施", "d": ["冒险", "大意", "疏忽"]}, {"w": "precede", "p": "/prɪˈsiːd/", "m": "先于，领先", "d": ["随后", "落后", "继后"]}, {"w": "precise", "p": "/prɪˈsaɪs/", "m": "精确的", "d": ["粗略的", "模糊的", "大概的"]}, {"w": "prejudice", "p": "/ˈpredʒudɪs/", "m": "偏见", "d": ["公正", "客观", "平等"]}, {"w": "preliminary", "p": "/prɪˈlɪmɪnəri/", "m": "初步的，预备的", "d": ["最终的", "正式的", "完备的"]}, {"w": "prescribe", "p": "/prɪˈskraɪb/", "m": "开处方；规定", "d": ["建议", "放任", "随意"]}, {"w": "presence", "p": "/ˈprezəns/", "m": "出席，存在", "d": ["缺席", "离开", "消失"]}, {"w": "preserve", "p": "/prɪˈzɜːv/", "m": "保护，保存", "d": ["破坏", "毁坏", "废弃"]}, {"w": "prevail", "p": "/prɪˈveɪl/", "m": "盛行，获胜", "d": ["衰落", "失败", "消亡"]}, {"w": "prevent", "p": "/prɪˈvent/", "m": "阻止，预防", "d": ["促成", "放任", "助长"]}, {"w": "previous", "p": "/ˈpriːviəs/", "m": "先前的", "d": ["随后的", "以后的", "接下来的"]}, {"w": "primary", "p": "/ˈpraɪməri/", "m": "首要的，初级的", "d": ["次要的", "高级的", "末级的"]}, {"w": "prime", "p": "/praɪm/", "m": "首要的；盛年", "d": ["次要的", "衰败的", "末期的"]}, {"w": "primitive", "p": "/ˈprɪmətɪv/", "m": "原始的，简陋的", "d": ["先进的", "现代的", "精致的"]}, {"w": "principal", "p": "/ˈprɪnsəpl/", "m": "主要的；校长", "d": ["次要的", "附属的", "普通的"]}, {"w": "principle", "p": "/ˈprɪnsəpl/", "m": "原则，原理", "d": ["例外", "特例", "随意"]}, {"w": "priority", "p": "/praɪˈɒrəti/", "m": "优先事项", "d": ["次要", "滞后", "末尾"]}, {"w": "privilege", "p": "/ˈprɪvəlɪdʒ/", "m": "特权，优惠", "d": ["义务", "平等", "劣势"]}, {"w": "procedure", "p": "/prəˈsiːdʒə/", "m": "程序，步骤", "d": ["混乱", "随意", "无序"]}, {"w": "proceed", "p": "/prəˈsiːd/", "m": "继续进行", "d": ["中止", "停止", "中断"]}, {"w": "process", "p": "/ˈprəʊses/", "m": "过程；处理", "d": ["结果", "停滞", "中断"]}, {"w": "profession", "p": "/prəˈfeʃn/", "m": "职业，专业", "d": ["业余", "爱好", "外行"]}, {"w": "proficient", "p": "/prəˈfɪʃnt/", "m": "熟练的", "d": ["生疏的", "外行的", "笨拙的"]}, {"w": "profile", "p": "/ˈprəʊfaɪl/", "m": "轮廓；简介", "d": ["全貌", "细节", "整体"]}, {"w": "profit", "p": "/ˈprɒfɪt/", "m": "利润，收益", "d": ["亏损", "损失", "赤字"]}, {"w": "profound", "p": "/prəˈfaʊnd/", "m": "深刻的；深远的", "d": ["肤浅的", "表面的", "浅显的"]}, {"w": "progressive", "p": "/prəˈɡresɪv/", "m": "渐进的；进步的", "d": ["倒退的", "保守的", "停滞的"]}, {"w": "prominent", "p": "/ˈprɒmɪnənt/", "m": "突出的，著名的", "d": ["默默无闻的", "次要的", "隐蔽的"]}, {"w": "promote", "p": "/prəˈməʊt/", "m": "促进；晋升", "d": ["阻碍", "贬低", "降职"]}, {"w": "prompt", "p": "/prɒmpt/", "m": "促使；迅速的", "d": ["拖延", "迟缓", "滞后"]}, {"w": "prone", "p": "/prəʊn/", "m": "易于…的，有倾向的", "d": ["不易的", "抗拒的", "免疫的"]}, {"w": "proportion", "p": "/prəˈpɔːʃn/", "m": "比例，部分", "d": ["整体", "失调", "失称"]}, {"w": "proposal", "p": "/prəˈpəʊzl/", "m": "提议，求婚", "d": ["否决", "反对", "拒绝"]}, {"w": "prospect", "p": "/ˈprɒspekt/", "m": "前景，展望", "d": ["回顾", "过去", "绝境"]}, {"w": "protein", "p": "/ˈprəʊtiːn/", "m": "蛋白质", "d": ["脂肪", "糖分", "淀粉"]}, {"w": "proverb", "p": "/ˈprɒvɜːb/", "m": "谚语", "d": ["胡言", "谬论", "废话"]}, {"w": "provide", "p": "/prəˈvaɪd/", "m": "提供", "d": ["索取", "剥夺", "扣留"]}, {"w": "provoke", "p": "/prəˈvəʊk/", "m": "激起，挑衅", "d": ["平息", "安抚", "缓和"]}, {"w": "proximity", "p": "/prɒkˈsɪməti/", "m": "接近，邻近", "d": ["遥远", "疏远", "隔离"]}, {"w": "psychology", "p": "/saɪˈkɒlədʒi/", "m": "心理学", "d": ["物理学", "生理学", "文学"]}, {"w": "publication", "p": "/ˌpʌblɪˈkeɪʃn/", "m": "出版物，发表", "d": ["手稿", "未刊", "保密"]}, {"w": "publish", "p": "/ˈpʌblɪʃ/", "m": "出版，公布", "d": ["保密", "封存", "隐匿"]}, {"w": "purchase", "p": "/ˈpɜːtʃəs/", "m": "购买", "d": ["出售", "销售", "变卖"]}, {"w": "pursue", "p": "/pəˈsjuː/", "m": "追求，追赶", "d": ["放弃", "逃避", "避开"]}, {"w": "qualification", "p": "/ˌkwɒlɪfɪˈkeɪʃn/", "m": "资格；限定", "d": ["无能", "不合格", "全盘"]}, {"w": "quality", "p": "/ˈkwɒləti/", "m": "质量；品质", "d": ["劣质", "缺陷", "低劣"]}, {"w": "quantity", "p": "/ˈkwɒntəti/", "m": "数量", "d": ["零星", "少量", "个别"]}, {"w": "quarantine", "p": "/ˈkwɒrəntiːn/", "m": "隔离", "d": ["接触", "聚集", "自由"]}, {"w": "quest", "p": "/kwest/", "m": "探索，追求", "d": ["放弃", "逃避", "退缩"]}, {"w": "questionnaire", "p": "/ˌkwestʃəˈneə/", "m": "问卷", "d": ["访谈", "口述", "面谈"]}, {"w": "quote", "p": "/kwəʊt/", "m": "引用，报价", "d": ["原创", "捏造", "删去"]}, {"w": "racial", "p": "/ˈreɪʃl/", "m": "种族的", "d": ["个人的", "无差别的", "平等的"]}, {"w": "radiant", "p": "/ˈreɪdiənt/", "m": "光芒四射的", "d": ["黯淡的", "昏暗的", "暗淡的"]}, {"w": "radical", "p": "/ˈrædɪkl/", "m": "激进的；根本的", "d": ["保守的", "温和的", "表面的"]}, {"w": "rage", "p": "/reɪdʒ/", "m": "愤怒；盛行", "d": ["平静", "冷静", "安宁"]}, {"w": "raid", "p": "/reɪd/", "m": "袭击，突袭", "d": ["守卫", "保护", "撤退"]}, {"w": "random", "p": "/ˈrændəm/", "m": "随机的", "d": ["固定的", "有规律的", "刻意的"]}, {"w": "range", "p": "/reɪndʒ/", "m": "范围；排列", "d": ["局限", "定点", "个别"]}, {"w": "rank", "p": "/ræŋk/", "m": "等级，排名", "d": ["平等", "无序", "混杂"]}, {"w": "rare", "p": "/reə/", "m": "稀有的，罕见的", "d": ["常见的", "普遍的", "寻常的"]}, {"w": "rational", "p": "/ˈræʃnəl/", "m": "理性的，合理的", "d": ["非理性的", "荒唐的", "冲动的"]}, {"w": "raw", "p": "/rɔː/", "m": "生的；原始的", "d": ["熟的", "加工的", "精致的"]}, {"w": "realistic", "p": "/ˌriːəˈlɪstɪk/", "m": "现实的，逼真的", "d": ["不切实际的", "虚幻的", "抽象的"]}, {"w": "realm", "p": "/relm/", "m": "领域，王国", "d": ["局外", "边缘", "局域"]}, {"w": "reap", "p": "/riːp/", "m": "收获", "d": ["播种", "失去", "徒劳"]}, {"w": "reckon", "p": "/ˈrekən/", "m": "认为，估算", "d": ["臆断", "忽略", "放弃"]}, {"w": "recognize", "p": "/ˈrekəɡnaɪz/", "m": "认出，承认", "d": ["忽略", "无视", "否认"]}, {"w": "recommend", "p": "/ˌrekəˈmend/", "m": "推荐，建议", "d": ["反对", "劝阻", "否决"]}, {"w": "reconcile", "p": "/ˈrekənsaɪl/", "m": "和解，调和", "d": ["决裂", "对立", "冲突"]}, {"w": "recover", "p": "/rɪˈkʌvə/", "m": "恢复，康复", "d": ["恶化", "加重", "复发"]}, {"w": "reduce", "p": "/rɪˈdjuːs/", "m": "减少，降低", "d": ["增加", "提高", "扩大"]}, {"w": "refer", "p": "/rɪˈfɜː/", "m": "提到；查阅", "d": ["忽略", "回避", "隐瞒"]}, {"w": "refine", "p": "/rɪˈfaɪn/", "m": "提炼，完善", "d": ["粗糙", "劣化", "粗制"]}, {"w": "reflect", "p": "/rɪˈflekt/", "m": "反映；反思", "d": ["歪曲", "掩盖", "盲从"]}, {"w": "reform", "p": "/rɪˈfɔːm/", "m": "改革", "d": ["守旧", "僵化", "倒退"]}, {"w": "refuse", "p": "/rɪˈfjuːz/", "m": "拒绝", "d": ["接受", "同意", "答应"]}, {"w": "regard", "p": "/rɪˈɡɑːd/", "m": "看待；关注", "d": ["忽视", "轻视", "无视"]}, {"w": "region", "p": "/ˈriːdʒən/", "m": "地区，区域", "d": ["整体", "全国", "全域"]}, {"w": "register", "p": "/ˈredʒɪstə/", "m": "登记，注册", "d": ["注销", "删除", "撤销"]}, {"w": "regulate", "p": "/ˈreɡjuleɪt/", "m": "管理，调节", "d": ["放任", "失控", "放纵"]}, {"w": "reinforce", "p": "/ˌriːɪnˈfɔːs/", "m": "加强，强化", "d": ["削弱", "淡化", "动摇"]}, {"w": "reject", "p": "/rɪˈdʒekt/", "m": "拒绝，排斥", "d": ["接受", "采纳", "接纳"]}, {"w": "relate", "p": "/rɪˈleɪt/", "m": "联系，关联", "d": ["割裂", "分离", "孤立"]}, {"w": "relax", "p": "/rɪˈlæks/", "m": "放松，休息", "d": ["紧张", "紧绷", "焦虑"]}, {"w": "release", "p": "/rɪˈliːs/", "m": "释放，发布", "d": ["扣留", "扣押", "拘留"]}, {"w": "reluctant", "p": "/rɪˈlʌktənt/", "m": "不情愿的", "d": ["乐意的", "主动的", "欣然"]}, {"w": "rely", "p": "/rɪˈlaɪ/", "m": "依赖，依靠", "d": ["独立", "自足", "摆脱"]}, {"w": "remain", "p": "/rɪˈmeɪn/", "m": "保持，留下", "d": ["离开", "消失", "撤离"]}, {"w": "remark", "p": "/rɪˈmɑːk/", "m": "评论；察觉", "d": ["沉默", "忽略", "无视"]}, {"w": "remedy", "p": "/ˈremədi/", "m": "补救，治疗", "d": ["加剧", "恶化", "加重"]}, {"w": "remind", "p": "/rɪˈmaɪnd/", "m": "提醒", "d": ["遗忘", "忽略", "淡忘"]}, {"w": "remote", "p": "/rɪˈməʊt/", "m": "遥远的；偏远的", "d": ["邻近的", "附近的", "贴近的"]}, {"w": "remove", "p": "/rɪˈmuːv/", "m": "移除，去掉", "d": ["保留", "添加", "安放"]}, {"w": "render", "p": "/ˈrendə/", "m": "使成为；提供", "d": ["剥夺", "扣留", "拒绝"]}, {"w": "renew", "p": "/rɪˈnjuː/", "m": "更新，续期", "d": ["终止", "作废", "到期"]}, {"w": "rent", "p": "/rent/", "m": "租金，租用", "d": ["出售", "赠送", "免费"]}, {"w": "repair", "p": "/rɪˈpeə/", "m": "修理，补救", "d": ["破坏", "损坏", "毁坏"]}, {"w": "repeat", "p": "/rɪˈpiːt/", "m": "重复", "d": ["创新", "首创", "改变"]}, {"w": "replace", "p": "/rɪˈpleɪs/", "m": "取代，替换", "d": ["保留", "维持", "沿用"]}, {"w": "represent", "p": "/ˌreprɪˈzent/", "m": "代表，表现", "d": ["歪曲", "抹黑", "隐瞒"]}, {"w": "reproduce", "p": "/ˌriːprəˈdjuːs/", "m": "繁殖，复制", "d": ["灭绝", "销毁", "消除"]}, {"w": "reputation", "p": "/ˌrepjuˈteɪʃn/", "m": "名声", "d": ["耻辱", "恶名", "污点"]}, {"w": "request", "p": "/rɪˈkwest/", "m": "请求，要求", "d": ["命令", "拒绝", "放弃"]}, {"w": "require", "p": "/rɪˈkwaɪə/", "m": "需要，要求", "d": ["多余", "免除", "舍弃"]}, {"w": "rescue", "p": "/ˈreskjuː/", "m": "营救", "d": ["抛弃", "困住", "遗弃"]}, {"w": "research", "p": "/rɪˈsɜːtʃ/", "m": "研究", "d": ["臆测", "盲从", "忽略"]}, {"w": "resemble", "p": "/rɪˈzembl/", "m": "相似", "d": ["迥异", "相悖", "对立"]}, {"w": "reserve", "p": "/rɪˈzɜːv/", "m": "保留；预订", "d": ["放弃", "取消", "消耗"]}, {"w": "reside", "p": "/rɪˈzaɪd/", "m": "居住", "d": ["迁出", "离开", "搬离"]}, {"w": "resign", "p": "/rɪˈzaɪn/", "m": "辞职，放弃", "d": ["就职", "应聘", "坚持"]}, {"w": "resist", "p": "/rɪˈzɪst/", "m": "抵抗，抵制", "d": ["顺从", "屈服", "投降"]}, {"w": "resolve", "p": "/rɪˈzɒlv/", "m": "解决；决心", "d": ["激化", "拖延", "犹豫"]}, {"w": "resource", "p": "/rɪˈsɔːs/", "m": "资源", "d": ["匮乏", "枯竭", "短缺"]}, {"w": "respond", "p": "/rɪˈspɒnd/", "m": "回应，反应", "d": ["沉默", "无视", "忽略"]}, {"w": "restore", "p": "/rɪˈstɔː/", "m": "恢复，修复", "d": ["破坏", "毁坏", "损害"]}, {"w": "restrain", "p": "/rɪˈstreɪn/", "m": "抑制，约束", "d": ["放纵", "放任", "激发"]}, {"w": "restrict", "p": "/rɪˈstrɪkt/", "m": "限制", "d": ["放宽", "扩大", "放开"]}, {"w": "retain", "p": "/rɪˈteɪn/", "m": "保留，保持", "d": ["失去", "放弃", "丢弃"]}, {"w": "retire", "p": "/rɪˈtaɪə/", "m": "退休，退出", "d": ["入职", "就业", "上任"]}, {"w": "retrieve", "p": "/rɪˈtriːv/", "m": "取回，检索", "d": ["丢失", "遗弃", "放弃"]}, {"w": "reveal", "p": "/rɪˈviːl/", "m": "揭示，透露", "d": ["隐藏", "掩盖", "隐瞒"]}, {"w": "revenue", "p": "/ˈrevənjuː/", "m": "收入，税收", "d": ["支出", "亏损", "赤字"]}, {"w": "reverse", "p": "/rɪˈvɜːs/", "m": "反转，颠倒", "d": ["保持", "维持", "顺向"]}, {"w": "revise", "p": "/rɪˈvaɪz/", "m": "修订，复习", "d": ["定稿", "搁置", "废弃"]}, {"w": "revive", "p": "/rɪˈvaɪv/", "m": "复兴，复苏", "d": ["衰落", "消亡", "沉寂"]}, {"w": "revolution", "p": "/ˌrevəˈluːʃn/", "m": "革命；巨变", "d": ["守旧", "停滞", "不变"]}, {"w": "reward", "p": "/rɪˈwɔːd/", "m": "奖励，报酬", "d": ["惩罚", "处罚", "罚款"]}, {"w": "rhythm", "p": "/ˈrɪðəm/", "m": "节奏，韵律", "d": ["杂乱", "无序", "紊乱"]}, {"w": "rid", "p": "/rɪd/", "m": "摆脱，去除", "d": ["招致", "保留", "背上"]}, {"w": "ridiculous", "p": "/rɪˈdɪkjələs/", "m": "荒谬的", "d": ["合理的", "严肃的", "正经的"]}, {"w": "rigid", "p": "/ˈrɪdʒɪd/", "m": "僵硬的，死板的", "d": ["灵活的", "柔韧的", "变通的"]}, {"w": "rigorous", "p": "/ˈrɪɡərəs/", "m": "严格的，严谨的", "d": ["松懈的", "马虎的", "随意的"]}, {"w": "riot", "p": "/ˈraɪət/", "m": "暴乱", "d": ["安定", "和平", "秩序"]}, {"w": "robust", "p": "/rəʊˈbʌst/", "m": "强壮的，稳健的", "d": ["虚弱的", "脆弱的", "孱弱的"]}, {"w": "rotate", "p": "/rəʊˈteɪt/", "m": "旋转，轮换", "d": ["固定", "静止", "停滞"]}, {"w": "rough", "p": "/rʌf/", "m": "粗糙的；大致的", "d": ["光滑的", "精细的", "精确的"]}, {"w": "routine", "p": "/ruːˈtiːn/", "m": "常规的；例行程序", "d": ["异常的", "特殊的", "偶发的"]}, {"w": "ruthless", "p": "/ˈruːθləs/", "m": "无情的，冷酷的", "d": ["仁慈的", "慈悲的", "柔软的"]}, {"w": "sacrifice", "p": "/ˈsækrɪfaɪs/", "m": "牺牲", "d": ["索取", "保留", "占有"]}, {"w": "safeguard", "p": "/ˈseɪfɡɑːd/", "m": "保护，捍卫", "d": ["危及", "破坏", "损害"]}, {"w": "sanction", "p": "/ˈsæŋkʃn/", "m": "制裁；批准", "d": ["奖励", "放任", "纵容"]}, {"w": "satisfy", "p": "/ˈsætɪsfaɪ/", "m": "满足，使满意", "d": ["令不满", "使失望", "辜负"]}, {"w": "saturate", "p": "/ˈsætʃəreɪt/", "m": "使饱和，浸透", "d": ["排空", "稀释", "抽干"]}, {"w": "savage", "p": "/ˈsævɪdʒ/", "m": "野蛮的；凶猛的", "d": ["文明的", "温顺的", "驯服的"]}, {"w": "scale", "p": "/skeɪl/", "m": "规模；刻度", "d": ["零星", "个别", "微观"]}, {"w": "scan", "p": "/skæn/", "m": "扫描，浏览", "d": ["细读", "精研", "凝视"]}, {"w": "scandal", "p": "/ˈskændl/", "m": "丑闻", "d": ["美谈", "佳话", "声誉"]}, {"w": "scarce", "p": "/skeəs/", "m": "稀缺的", "d": ["充足的", "丰富的", "充裕的"]}, {"w": "scatter", "p": "/ˈskætə/", "m": "散开，散布", "d": ["聚集", "集合", "收拢"]}, {"w": "scenario", "p": "/səˈnɑːriəʊ/", "m": "情景，设想", "d": ["现实", "事实", "定局"]}, {"w": "scope", "p": "/skəʊp/", "m": "范围，余地", "d": ["局限", "限制", "死板"]}, {"w": "scratch", "p": "/skrætʃ/", "m": "抓，刮", "d": ["抚平", "修复", "涂抹"]}, {"w": "screen", "p": "/skriːn/", "m": "屏幕；筛选", "d": ["暴露", "公开", "直呈"]}, {"w": "scrutinize", "p": "/ˈskruːtənaɪz/", "m": "仔细检查", "d": ["草率浏览", "忽略", "放过"]}, {"w": "sculpture", "p": "/ˈskʌlptʃə/", "m": "雕塑", "d": ["涂鸦", "平面", "涂抹"]}, {"w": "secular", "p": "/ˈsekjələ/", "m": "世俗的", "d": ["宗教的", "神圣的", "灵性的"]}, {"w": "secure", "p": "/sɪˈkjʊə/", "m": "安全的；获得", "d": ["危险的", "失去", "暴露"]}, {"w": "seek", "p": "/siːk/", "m": "寻找，追求", "d": ["放弃", "逃避", "躲开"]}, {"w": "seemingly", "p": "/ˈsiːmɪŋli/", "m": "表面上", "d": ["实际上", "本质上", "真正地"]}, {"w": "seize", "p": "/siːz/", "m": "抓住，夺取", "d": ["放开", "放弃", "失去"]}, {"w": "seldom", "p": "/ˈseldəm/", "m": "很少，不常", "d": ["经常", "总是", "常常"]}, {"w": "select", "p": "/sɪˈlekt/", "m": "选择", "d": ["放弃", "剔除", "排斥"]}, {"w": "senior", "p": "/ˈsiːniə/", "m": "年长的；高级的", "d": ["资浅的", "初级的", "年幼的"]}, {"w": "sensation", "p": "/senˈseɪʃn/", "m": "感觉；轰动", "d": ["麻木", "冷漠", "无声"]}, {"w": "sensible", "p": "/ˈsensəbl/", "m": "明智的，合理的", "d": ["愚蠢的", "不明智的", "荒唐的"]}, {"w": "sensitive", "p": "/ˈsensətɪv/", "m": "敏感的", "d": ["迟钝的", "麻木的", "无感的"]}, {"w": "sentiment", "p": "/ˈsentɪmənt/", "m": "情绪，观点", "d": ["理智", "冷漠", "事实"]}, {"w": "sequence", "p": "/ˈsiːkwəns/", "m": "顺序，序列", "d": ["混乱", "无序", "杂乱"]}, {"w": "setback", "p": "/ˈsetbæk/", "m": "挫折", "d": ["进展", "成功", "突破"]}, {"w": "severe", "p": "/sɪˈvɪə/", "m": "严重的，严厉的", "d": ["轻微的", "温和的", "宽松的"]}, {"w": "shabby", "p": "/ˈʃæbi/", "m": "破旧的", "d": ["崭新的", "华丽的", "光鲜的"]}, {"w": "shatter", "p": "/ˈʃætə/", "m": "粉碎，打破", "d": ["修复", "保全", "完整"]}, {"w": "shed", "p": "/ʃed/", "m": "流出；摆脱", "d": ["保留", "积聚", "披上"]}, {"w": "sheer", "p": "/ʃɪə/", "m": "纯粹的；陡峭的", "d": ["掺杂的", "平缓的", "混杂的"]}, {"w": "shift", "p": "/ʃɪft/", "m": "转移，转变", "d": ["固定", "保持", "停滞"]}, {"w": "shrink", "p": "/ʃrɪŋk/", "m": "收缩，缩小", "d": ["膨胀", "扩大", "增长"]}, {"w": "shuttle", "p": "/ˈʃʌtl/", "m": "穿梭", "d": ["停滞", "固定", "驻留"]}, {"w": "siege", "p": "/siːdʒ/", "m": "围攻", "d": ["解围", "救援", "撤退"]}, {"w": "signify", "p": "/ˈsɪɡnɪfaɪ/", "m": "表示，意味着", "d": ["掩盖", "抹杀", "无视"]}, {"w": "simulate", "p": "/ˈsɪmjuleɪt/", "m": "模拟", "d": ["真实", "实际", "现实"]}, {"w": "simultaneous", "p": "/ˌsɪmlˈteɪniəs/", "m": "同时发生的", "d": ["先后发生的", "错开的", "依次的"]}, {"w": "sincere", "p": "/sɪnˈsɪə/", "m": "真诚的", "d": ["虚伪的", "假意的", "敷衍的"]}, {"w": "singular", "p": "/ˈsɪŋɡjələ/", "m": "单数的；非凡的", "d": ["复数的", "普通的", "平常的"]}, {"w": "skeleton", "p": "/ˈskelɪtn/", "m": "骨架，纲要", "d": ["血肉", "细节", "全貌"]}, {"w": "sketch", "p": "/sketʃ/", "m": "素描，概述", "d": ["详述", "细描", "定稿"]}, {"w": "skip", "p": "/skɪp/", "m": "跳过，略过", "d": ["细读", "执行", "参与"]}, {"w": "slack", "p": "/slæk/", "m": "松弛的；懈怠的", "d": ["紧绷的", "严格的", "勤勉的"]}, {"w": "slam", "p": "/slæm/", "m": "猛摔；抨击", "d": ["轻放", "称赞", "安抚"]}, {"w": "slap", "p": "/slæp/", "m": "拍，掌掴", "d": ["抚摸", "轻抚", "拥抱"]}, {"w": "slender", "p": "/ˈslendə/", "m": "苗条的，微薄的", "d": ["丰满的", "粗壮的", "丰厚的"]}, {"w": "slide", "p": "/slaɪd/", "m": "滑动", "d": ["固定", "卡住", "停滞"]}, {"w": "slight", "p": "/slaɪt/", "m": "轻微的；轻视", "d": ["严重的", "重大的", "重视"]}, {"w": "slip", "p": "/slɪp/", "m": "滑倒；疏忽", "d": ["稳健", "留意", "谨慎"]}, {"w": "slope", "p": "/sləʊp/", "m": "斜坡", "d": ["平地", "平原", "坦途"]}, {"w": "smash", "p": "/smæʃ/", "m": "打碎", "d": ["修复", "保全", "拼合"]}, {"w": "snatch", "p": "/snætʃ/", "m": "夺走，抓住", "d": ["归还", "放弃", "松开"]}, {"w": "soak", "p": "/səʊk/", "m": "浸泡", "d": ["烘干", "沥干", "拧干"]}, {"w": "soar", "p": "/sɔː/", "m": "飙升，高飞", "d": ["暴跌", "下坠", "跌落"]}, {"w": "solemn", "p": "/ˈsɒləm/", "m": "庄严的，严肃的", "d": ["轻浮的", "欢快的", "随意的"]}, {"w": "solidarity", "p": "/ˌsɒlɪˈdærəti/", "m": "团结", "d": ["分裂", "涣散", "对立"]}, {"w": "solitary", "p": "/ˈsɒlətri/", "m": "独自的，孤僻的", "d": ["合群的", "热闹的", "群体的"]}, {"w": "sophisticated", "p": "/səˈfɪstɪkeɪtɪd/", "m": "精密的，老练的", "d": ["简陋的", "幼稚的", "单纯的"]}, {"w": "sorrow", "p": "/ˈsɒrəʊ/", "m": "悲伤", "d": ["喜悦", "欢乐", "欣慰"]}, {"w": "source", "p": "/sɔːs/", "m": "来源，源头", "d": ["结果", "终点", "去向"]}, {"w": "sovereign", "p": "/ˈsɒvrɪn/", "m": "主权的；君主", "d": ["附属的", "臣属的", "依附的"]}, {"w": "spacious", "p": "/ˈspeɪʃəs/", "m": "宽敞的", "d": ["狭窄的", "局促的", "拥挤的"]}, {"w": "span", "p": "/spæn/", "m": "跨度，持续", "d": ["瞬间", "间断", "断裂"]}, {"w": "spark", "p": "/spɑːk/", "m": "火花；激发", "d": ["熄灭", "扑灭", "平息"]}, {"w": "specialize", "p": "/ˈspeʃəlaɪz/", "m": "专门从事", "d": ["泛泛", "通吃", "涉猎"]}, {"w": "specific", "p": "/spəˈsɪfɪk/", "m": "具体的，特定的", "d": ["笼统的", "泛泛的", "模糊的"]}, {"w": "specify", "p": "/ˈspesɪfaɪ/", "m": "明确说明", "d": ["含糊", "笼统", "模糊"]}, {"w": "specimen", "p": "/ˈspesɪmən/", "m": "标本，样本", "d": ["整体", "全部", "个体"]}, {"w": "spectacle", "p": "/ˈspektəkl/", "m": "奇观，景象", "d": ["平常", "寻常", "默默无闻"]}, {"w": "speculate", "p": "/ˈspekjuleɪt/", "m": "推测；投机", "d": ["证实", "确定", "实证"]}, {"w": "spine", "p": "/spaɪn/", "m": "脊柱；书脊", "d": ["软肋", "外围", "附属"]}, {"w": "spiritual", "p": "/ˈspɪrɪtʃuəl/", "m": "精神的，灵性的", "d": ["物质的", "肉体的", "世俗的"]}, {"w": "splendid", "p": "/ˈsplendɪd/", "m": "壮丽的，极好的", "d": ["糟糕的", "平凡的", "寒酸的"]}, {"w": "split", "p": "/splɪt/", "m": "分裂，分开", "d": ["合并", "团结", "统一"]}, {"w": "sponsor", "p": "/ˈspɒnsə/", "m": "赞助者；主办", "d": ["反对者", "阻挠者", "旁观者"]}, {"w": "spontaneous", "p": "/spɒnˈteɪniəs/", "m": "自发的，自然的", "d": ["刻意的", "被迫的", "勉强的"]}, {"w": "spot", "p": "/spɒt/", "m": "地点；发现", "d": ["错过", "忽略", "弄丢"]}, {"w": "spray", "p": "/spreɪ/", "m": "喷洒", "d": ["吸干", "擦拭", "收集"]}, {"w": "spur", "p": "/spɜː/", "m": "刺激，激励", "d": ["阻碍", "打击", "抑制"]}, {"w": "squeeze", "p": "/skwiːz/", "m": "挤压", "d": ["放松", "松开", "舒展"]}, {"w": "stable", "p": "/ˈsteɪbl/", "m": "稳定的", "d": ["动荡的", "不稳定的", "波动的"]}, {"w": "stagger", "p": "/ˈstæɡə/", "m": "蹒跚；使震惊", "d": ["稳步", "镇定", "从容"]}, {"w": "stake", "p": "/steɪk/", "m": "赌注，利害关系", "d": ["旁观", "无关", "置身事外"]}, {"w": "stale", "p": "/steɪl/", "m": "不新鲜的，陈腐的", "d": ["新鲜的", "新颖的", "清新的"]}, {"w": "startle", "p": "/ˈstɑːtl/", "m": "使吃惊", "d": ["平静", "安抚", "预料"]}, {"w": "starve", "p": "/stɑːv/", "m": "挨饿", "d": ["饱食", "丰足", "喂养"]}, {"w": "statistics", "p": "/stəˈtɪstɪks/", "m": "统计数据", "d": ["个例", "孤证", "轶事"]}, {"w": "status", "p": "/ˈsteɪtəs/", "m": "地位，状态", "d": ["变动", "降级", "无权"]}, {"w": "steady", "p": "/ˈstedi/", "m": "稳定的，平稳的", "d": ["波动的", "摇晃的", "起伏的"]}, {"w": "steer", "p": "/stɪə/", "m": "驾驶，引导", "d": ["失控", "偏离", "放任"]}, {"w": "stem", "p": "/stem/", "m": "阻止；源于", "d": ["加剧", "助长", "切断"]}, {"w": "stereotype", "p": "/ˈsteriətaɪp/", "m": "刻板印象", "d": ["客观", "个性", "灵活"]}, {"w": "stern", "p": "/stɜːn/", "m": "严厉的；船尾", "d": ["温和的", "宽容的", "船头"]}, {"w": "sticky", "p": "/ˈstɪki/", "m": "粘的；棘手的", "d": ["光滑的", "顺滑的", "容易的"]}, {"w": "stimulate", "p": "/ˈstɪmjuleɪt/", "m": "刺激，激励", "d": ["抑制", "打击", "麻木"]}, {"w": "sting", "p": "/stɪŋ/", "m": "刺，叮", "d": ["抚摸", "安慰", "安抚"]}, {"w": "stipulate", "p": "/ˈstɪpjuleɪt/", "m": "规定，约定", "d": ["随意", "放任", "免除"]}, {"w": "stock", "p": "/stɒk/", "m": "库存；股票", "d": ["缺货", "断供", "抛售"]}, {"w": "stoop", "p": "/stuːp/", "m": "弯腰；屈尊", "d": ["挺直", "高傲", "昂首"]}, {"w": "straightforward", "p": "/ˌstreɪtˈfɔːwəd/", "m": "直截了当的", "d": ["拐弯抹角的", "含糊的", "复杂的"]}, {"w": "strain", "p": "/streɪn/", "m": "拉紧；过度使用", "d": ["放松", "松弛", "舒缓"]}, {"w": "strategy", "p": "/ˈstrætədʒi/", "m": "策略", "d": ["盲目", "随意", "蛮干"]}, {"w": "strengthen", "p": "/ˈstreŋθn/", "m": "加强", "d": ["削弱", "弱化", "动摇"]}, {"w": "strenuous", "p": "/ˈstrenjuəs/", "m": "费力的，艰苦的", "d": ["轻松的", "安逸的", "闲适的"]}, {"w": "strive", "p": "/straɪv/", "m": "努力，奋斗", "d": ["懈怠", "放弃", "懒散"]}, {"w": "stumble", "p": "/ˈstʌmbl/", "m": "绊倒；结巴", "d": ["稳走", "顺畅", "流利"]}, {"w": "stun", "p": "/stʌn/", "m": "使震惊", "d": ["平静", "预料", "安抚"]}, {"w": "subjective", "p": "/səbˈdʒektɪv/", "m": "主观的", "d": ["客观的", "中立的", "公正的"]}, {"w": "submerge", "p": "/səbˈmɜːdʒ/", "m": "淹没", "d": ["浮出", "显露", "露出"]}, {"w": "submit", "p": "/səbˈmɪt/", "m": "提交；屈服", "d": ["撤回", "抗拒", "抵抗"]}, {"w": "subscribe", "p": "/səbˈskraɪb/", "m": "订阅；赞同", "d": ["退订", "反对", "取消"]}, {"w": "subsequent", "p": "/ˈsʌbsɪkwənt/", "m": "随后的", "d": ["先前的", "之前的", "早先的"]}, {"w": "subsidy", "p": "/ˈsʌbsədi/", "m": "补贴", "d": ["征税", "罚款", "摊派"]}, {"w": "substantial", "p": "/səbˈstænʃl/", "m": "大量的；实质的", "d": ["微小的", "表面的", "虚幻的"]}, {"w": "substitute", "p": "/ˈsʌbstɪtjuːt/", "m": "代替，替换", "d": ["保留", "沿用", "原装"]}, {"w": "subtle", "p": "/ˈsʌtl/", "m": "微妙的，精细的", "d": ["明显的", "粗犷的", "直白的"]}, {"w": "subtract", "p": "/səbˈtrækt/", "m": "减去", "d": ["加上", "增加", "添加"]}, {"w": "succession", "p": "/səkˈseʃn/", "m": "连续；继承", "d": ["中断", "间断", "断裂"]}, {"w": "sufficient", "p": "/səˈfɪʃnt/", "m": "足够的", "d": ["不足的", "匮乏的", "短缺的"]}, {"w": "suggest", "p": "/səˈdʒest/", "m": "建议；暗示", "d": ["命令", "明说", "强制"]}, {"w": "suit", "p": "/suːt/", "m": "适合；诉讼", "d": ["不合", "抵触", "违和"]}, {"w": "summary", "p": "/ˈsʌməri/", "m": "总结，摘要", "d": ["详述", "全文", "展开"]}, {"w": "summit", "p": "/ˈsʌmɪt/", "m": "顶峰；峰会", "d": ["谷底", "低谷", "底部"]}, {"w": "superficial", "p": "/ˌsuːpəˈfɪʃl/", "m": "表面的，肤浅的", "d": ["深刻的", "深入的", "本质的"]}, {"w": "superior", "p": "/suːˈpɪəriə/", "m": "上级的，优越的", "d": ["下级的", "劣等的", "低劣的"]}, {"w": "supersede", "p": "/ˌsuːpəˈsiːd/", "m": "取代", "d": ["沿用", "保留", "退位"]}, {"w": "superstition", "p": "/ˌsuːpəˈstɪʃn/", "m": "迷信", "d": ["科学", "理性", "实证"]}, {"w": "supervise", "p": "/ˈsuːpəvaɪz/", "m": "监督", "d": ["放任", "失管", "旁观"]}, {"w": "supplement", "p": "/ˈsʌplɪmənt/", "m": "补充", "d": ["削减", "删减", "抽离"]}, {"w": "suppress", "p": "/səˈpres/", "m": "压制，镇压", "d": ["鼓励", "释放", "公开"]}, {"w": "supreme", "p": "/suːˈpriːm/", "m": "最高的，至上的", "d": ["低微的", "次等的", "低级的"]}, {"w": "surge", "p": "/sɜːdʒ/", "m": "激增，涌起", "d": ["回落", "衰退", "消退"]}, {"w": "surpass", "p": "/səˈpɑːs/", "m": "超越", "d": ["落后", "不及", "逊色"]}, {"w": "surplus", "p": "/ˈsɜːpləs/", "m": "过剩，盈余", "d": ["短缺", "赤字", "不足"]}, {"w": "surrender", "p": "/səˈrendə/", "m": "投降，放弃", "d": ["抵抗", "坚守", "获胜"]}, {"w": "surround", "p": "/səˈraʊnd/", "m": "包围", "d": ["撤离", "孤立", "脱离"]}, {"w": "survey", "p": "/ˈsɜːveɪ/", "m": "调查；审视", "d": ["臆测", "忽略", "漠视"]}, {"w": "survive", "p": "/səˈvaɪv/", "m": "幸存", "d": ["遇难", "丧生", "消亡"]}, {"w": "susceptible", "p": "/səˈseptəbl/", "m": "易受影响的", "d": ["免疫的", "抗拒的", "抵抗的"]}, {"w": "suspect", "p": "/səˈspekt/", "m": "怀疑；嫌疑人", "d": ["信任", "确信", "无辜者"]}, {"w": "suspend", "p": "/səˈspend/", "m": "暂停，悬挂", "d": ["继续", "恢复", "重启"]}, {"w": "sustain", "p": "/səˈsteɪn/", "m": "维持，支撑", "d": ["中断", "削弱", "放弃"]}, {"w": "swap", "p": "/swɒp/", "m": "交换", "d": ["保留", "独占", "扣留"]}, {"w": "switch", "p": "/swɪtʃ/", "m": "转换，开关", "d": ["保持", "维持", "固定"]}, {"w": "sympathy", "p": "/ˈsɪmpəθi/", "m": "同情", "d": ["冷漠", "无情", "幸灾乐祸"]}, {"w": "symposium", "p": "/sɪmˈpəʊziəm/", "m": "研讨会", "d": ["独断", "演讲", "闭门"]}, {"w": "symptom", "p": "/ˈsɪmptəm/", "m": "症状", "d": ["病因", "根源", "疗法"]}, {"w": "syndrome", "p": "/ˈsɪndrəʊm/", "m": "综合征", "d": ["健康", "痊愈", "常态"]}, {"w": "synthesis", "p": "/ˈsɪnθəsɪs/", "m": "合成，综合", "d": ["分析", "分解", "拆解"]}, {"w": "tackle", "p": "/ˈtækl/", "m": "应对，处理", "d": ["逃避", "回避", "搁置"]}, {"w": "tactic", "p": "/ˈtæktɪk/", "m": "策略，战术", "d": ["盲目", "蛮干", "随意"]}, {"w": "tangle", "p": "/ˈtæŋɡl/", "m": "缠结", "d": ["理顺", "解开", "梳理"]}, {"w": "tedious", "p": "/ˈtiːdiəs/", "m": "乏味的", "d": ["有趣的", "生动的", "精彩的"]}, {"w": "tempt", "p": "/tempt/", "m": "诱惑", "d": ["劝阻", "打消", "制止"]}, {"w": "tentative", "p": "/ˈtentətɪv/", "m": "试探性的；暂定的", "d": ["确定的", "坚定的", "最终的"]}, {"w": "terminal", "p": "/ˈtɜːmɪnl/", "m": "末端的；终点站", "d": ["起点的", "始发的", "开端"]}, {"w": "terminate", "p": "/ˈtɜːmɪneɪt/", "m": "终止", "d": ["开始", "继续", "启动"]}, {"w": "terrify", "p": "/ˈterɪfaɪ/", "m": "使恐惧", "d": ["安抚", "安慰", "镇定"]}, {"w": "texture", "p": "/ˈtekstʃə/", "m": "质地", "d": ["光滑", "平整", "单一"]}, {"w": "thesis", "p": "/ˈθiːsɪs/", "m": "论文；论点", "d": ["反驳", "论据", "杂谈"]}, {"w": "thorough", "p": "/ˈθʌrə/", "m": "彻底的，细致的", "d": ["草率的", "马虎的", "肤浅的"]}, {"w": "threshold", "p": "/ˈθreʃhəʊld/", "m": "门槛，临界点", "d": ["终点", "底线", "尽头"]}, {"w": "thrive", "p": "/θraɪv/", "m": "茁壮成长，繁荣", "d": ["枯萎", "衰败", "萧条"]}, {"w": "thrust", "p": "/θrʌst/", "m": "刺，推", "d": ["拉回", "收回", "退缩"]}, {"w": "timid", "p": "/ˈtɪmɪd/", "m": "胆小的", "d": ["勇敢的", "大胆的", "无畏的"]}, {"w": "tolerance", "p": "/ˈtɒlərəns/", "m": "容忍；耐受", "d": ["不容忍", "排斥", "偏狭"]}, {"w": "trace", "p": "/treɪs/", "m": "追踪；痕迹", "d": ["丢失", "忽略", "掩盖"]}, {"w": "trail", "p": "/treɪl/", "m": "踪迹；拖曳", "d": ["中断", "领先", "切断"]}, {"w": "transaction", "p": "/trænˈzækʃn/", "m": "交易", "d": ["取消", "撤销", "终止"]}, {"w": "transcend", "p": "/trænˈsend/", "m": "超越", "d": ["受限于", "局限", "拘泥"]}, {"w": "transfer", "p": "/trænsˈfɜː/", "m": "转移，调动", "d": ["保留", "固定", "滞留"]}, {"w": "transform", "p": "/trænsˈfɔːm/", "m": "转变", "d": ["保持", "维持", "原样"]}, {"w": "transient", "p": "/ˈtrænziənt/", "m": "短暂的", "d": ["持久的", "永恒的", "长久的"]}, {"w": "transmit", "p": "/trænsˈmɪt/", "m": "传输，传播", "d": ["接收", "阻断", "拦截"]}, {"w": "transparent", "p": "/trænsˈpærənt/", "m": "透明的；公开的", "d": ["不透明的", "隐晦的", "暗箱操作"]}, {"w": "trigger", "p": "/ˈtrɪɡə/", "m": "触发", "d": ["阻止", "抑制", "平息"]}, {"w": "triumph", "p": "/ˈtraɪʌmf/", "m": "胜利", "d": ["失败", "挫败", "溃败"]}, {"w": "trivial", "p": "/ˈtrɪviəl/", "m": "琐碎的，不重要的", "d": ["重要的", "关键的", "重大的"]}, {"w": "tropic", "p": "/ˈtrɒpɪk/", "m": "热带", "d": ["寒带", "温带", "极地"]}, {"w": "trump", "p": "/trʌmp/", "m": "胜过；王牌", "d": ["输给", "逊色", "失败"]}, {"w": "trust", "p": "/trʌst/", "m": "信任", "d": ["怀疑", "猜忌", "戒备"]}, {"w": "tumble", "p": "/ˈtʌmbl/", "m": "跌倒，暴跌", "d": ["站稳", "攀升", "上升"]}, {"w": "turbulent", "p": "/ˈtɜːbjələnt/", "m": "动荡的，湍急的", "d": ["平静的", "安稳的", "平稳的"]}, {"w": "twist", "p": "/twɪst/", "m": "扭曲，转动", "d": ["拉直", "理顺", "平直"]}, {"w": "ultimate", "p": "/ˈʌltɪmət/", "m": "最终的，根本的", "d": ["最初的", "起初的", "中间的"]}, {"w": "unanimous", "p": "/juˈnænɪməs/", "m": "一致同意的", "d": ["有分歧的", "对立的", "各执一词的"]}, {"w": "underestimate", "p": "/ˌʌndərˈestɪmeɪt/", "m": "低估", "d": ["高估", "夸大", "重视"]}, {"w": "undergo", "p": "/ˌʌndəˈɡəʊ/", "m": "经历，遭受", "d": ["逃避", "回避", "免除"]}, {"w": "underlying", "p": "/ˌʌndəˈlaɪɪŋ/", "m": "潜在的，根本的", "d": ["表面的", "浅层的", "显性的"]}, {"w": "undermine", "p": "/ˌʌndəˈmaɪn/", "m": "削弱，损害", "d": ["加强", "巩固", "维护"]}, {"w": "unfold", "p": "/ʌnˈfəʊld/", "m": "展开，呈现", "d": ["收起", "折叠", "隐藏"]}, {"w": "uniform", "p": "/ˈjuːnɪfɔːm/", "m": "统一的；制服", "d": ["各异的", "不规则的", "杂乱的"]}, {"w": "unify", "p": "/ˈjuːnɪfaɪ/", "m": "统一", "d": ["分裂", "分化", "割裂"]}, {"w": "update", "p": "/ʌpˈdeɪt/", "m": "更新", "d": ["过时", "陈旧", "保留"]}, {"w": "upgrade", "p": "/ˈʌpɡreɪd/", "m": "升级", "d": ["降级", "退化", "降档"]}, {"w": "uphold", "p": "/ʌpˈhəʊld/", "m": "支持，维护", "d": ["推翻", "反对", "驳回"]}, {"w": "urban", "p": "/ˈɜːbən/", "m": "城市的", "d": ["乡村的", "农村的", "郊野的"]}, {"w": "urge", "p": "/ɜːdʒ/", "m": "催促，强烈要求", "d": ["劝阻", "阻止", "延缓"]}, {"w": "usage", "p": "/ˈjuːsɪdʒ/", "m": "使用，用法", "d": ["弃用", "闲置", "废弃"]}, {"w": "vague", "p": "/veɪɡ/", "m": "模糊的", "d": ["清晰的", "明确的", "具体的"]}, {"w": "valid", "p": "/ˈvælɪd/", "m": "有效的，正当的", "d": ["无效的", "失效的", "站不住脚的"]}, {"w": "vanish", "p": "/ˈvænɪʃ/", "m": "消失", "d": ["出现", "显现", "浮现"]}, {"w": "vanity", "p": "/ˈvænəti/", "m": "虚荣", "d": ["谦逊", "朴实", "低调"]}, {"w": "vary", "p": "/ˈveəri/", "m": "变化，不同", "d": ["不变", "雷同", "恒定"]}, {"w": "vegetation", "p": "/ˌvedʒəˈteɪʃn/", "m": "植被", "d": ["荒漠", "裸地", "沙砾"]}, {"w": "veil", "p": "/veɪl/", "m": "面纱；掩盖", "d": ["揭开", "暴露", "公开"]}, {"w": "velocity", "p": "/vəˈlɒsəti/", "m": "速度", "d": ["停滞", "静止", "缓行"]}, {"w": "ventilate", "p": "/ˈventɪleɪt/", "m": "通风", "d": ["闷住", "封闭", "憋住"]}, {"w": "venture", "p": "/ˈventʃə/", "m": "冒险；企业", "d": ["保守", "稳妥", "退缩"]}, {"w": "verbal", "p": "/ˈvɜːbl/", "m": "口头的；言语的", "d": ["书面的", "无声的", "非语言的"]}, {"w": "verge", "p": "/vɜːdʒ/", "m": "边缘；即将", "d": ["中心", "远离", "结束"]}, {"w": "verify", "p": "/ˈverɪfaɪ/", "m": "核实", "d": ["伪造", "否认", "臆测"]}, {"w": "version", "p": "/ˈvɜːʃn/", "m": "版本", "d": ["原件", "正本", "孤本"]}, {"w": "veteran", "p": "/ˈvetərən/", "m": "老兵；经验丰富的", "d": ["新兵", "新手", "生手"]}, {"w": "via", "p": "/ˈvaɪə/", "m": "经由", "d": ["绕过", "避开", "脱离"]}, {"w": "vibrant", "p": "/ˈvaɪbrənt/", "m": "充满活力的", "d": ["沉闷的", "死气沉沉的", "黯淡的"]}, {"w": "vicious", "p": "/ˈvɪʃəs/", "m": "恶毒的，恶劣的", "d": ["善良的", "仁慈的", "温和的"]}, {"w": "victim", "p": "/ˈvɪktɪm/", "m": "受害者", "d": ["加害者", "施害者", "凶手"]}, {"w": "vigorous", "p": "/ˈvɪɡərəs/", "m": "精力充沛的", "d": ["虚弱的", "无力的", "倦怠的"]}, {"w": "violate", "p": "/ˈvaɪəleɪt/", "m": "违反，侵犯", "d": ["遵守", "捍卫", "维护"]}, {"w": "violence", "p": "/ˈvaɪələns/", "m": "暴力", "d": ["和平", "安宁", "温和"]}, {"w": "virtual", "p": "/ˈvɜːtʃuəl/", "m": "虚拟的；实际的", "d": ["真实的", "现实的", "实体的"]}, {"w": "virtue", "p": "/ˈvɜːtʃuː/", "m": "美德；优点", "d": ["恶行", "缺点", "劣根"]}, {"w": "visible", "p": "/ˈvɪzəbl/", "m": "可见的", "d": ["隐形的", "隐藏的", "看不见的"]}, {"w": "vision", "p": "/ˈvɪʒn/", "m": "视力；愿景", "d": ["盲目", "短视", "现实"]}, {"w": "visionary", "p": "/ˈvɪʒənri/", "m": "有远见的", "d": ["短视的", "务实的", "目光短浅的"]}, {"w": "vital", "p": "/ˈvaɪtl/", "m": "至关重要的", "d": ["无关紧要的", "次要的", "可有可无的"]}, {"w": "vivid", "p": "/ˈvɪvɪd/", "m": "生动的", "d": ["平淡的", "乏味的", "模糊的"]}, {"w": "vocational", "p": "/vəʊˈkeɪʃənl/", "m": "职业的", "d": ["学术的", "业余的", "通识的"]}, {"w": "void", "p": "/vɔɪd/", "m": "无效的；空的", "d": ["有效的", "充实的", "满的"]}, {"w": "volume", "p": "/ˈvɒljuːm/", "m": "体积；卷；音量", "d": ["面积", "静音", "空无"]}, {"w": "voluntary", "p": "/ˈvɒləntri/", "m": "自愿的", "d": ["强迫的", "强制的", "被迫的"]}, {"w": "vulnerable", "p": "/ˈvʌlnərəbl/", "m": "脆弱的，易受伤的", "d": ["强壮的", "坚固的", "安全的"]}, {"w": "wary", "p": "/ˈweəri/", "m": "警惕的", "d": ["轻信的", "大意的", "鲁莽的"]}, {"w": "weaken", "p": "/ˈwiːkən/", "m": "削弱", "d": ["加强", "增强", "巩固"]}, {"w": "weary", "p": "/ˈwɪəri/", "m": "疲惫的", "d": ["精力充沛的", "精神饱满的", "清爽的"]}, {"w": "weird", "p": "/wɪəd/", "m": "古怪的", "d": ["正常的", "寻常的", "普通的"]}, {"w": "welfare", "p": "/ˈwelfeə/", "m": "福利", "d": ["困苦", "贫困", "灾难"]}, {"w": "wholesome", "p": "/ˈhəʊlsəm/", "m": "有益健康的", "d": ["有害的", "不健康的", "腐化的"]}, {"w": "widespread", "p": "/ˈwaɪdspred/", "m": "广泛的", "d": ["局部的", "罕见的", "稀少的"]}, {"w": "willful", "p": "/ˈwɪlfəl/", "m": "故意的；任性的", "d": ["无意的", "被迫的", "顺从的"]}, {"w": "wither", "p": "/ˈwɪðə/", "m": "枯萎", "d": ["茂盛", "繁荣", "盛开"]}, {"w": "withhold", "p": "/wɪðˈhəʊld/", "m": "扣留", "d": ["给予", "提供", "交出"]}, {"w": "withstand", "p": "/wɪðˈstænd/", "m": "抵挡，承受", "d": ["屈服", "崩溃", "投降"]}, {"w": "worship", "p": "/ˈwɜːʃɪp/", "m": "崇拜，敬奉", "d": ["鄙视", "亵渎", "蔑视"]}, {"w": "worthwhile", "p": "/ˌwɜːθˈwaɪl/", "m": "值得的", "d": ["不值得的", "无谓的", "徒劳的"]}, {"w": "worthy", "p": "/ˈwɜːði/", "m": "值得的；配得上的", "d": ["配不上的", "不值的", "卑劣的"]}, {"w": "wreck", "p": "/rek/", "m": "失事；破坏", "d": ["修复", "保全", "完好"]}, {"w": "wretched", "p": "/ˈretʃɪd/", "m": "悲惨的，可怜的", "d": ["幸福的", "快乐的", "优越的"]}, {"w": "yield", "p": "/jiːld/", "m": "产出；屈服", "d": ["抗拒", "坚守", "无收"]}, {"w": "zeal", "p": "/ziːl/", "m": "热情", "d": ["冷淡", "冷漠", "懈怠"]}], "cet6": [{"w": "abandon", "p": "/əˈbændən/", "m": "放弃，抛弃", "d": ["维持", "保留", "坚持"]}, {"w": "absorb", "p": "/əbˈsɔːb/", "m": "吸收；吸引", "d": ["释放", "散发", "排除"]}, {"w": "abstract", "p": "/ˈæbstrækt/", "m": "抽象的；摘要", "d": ["具体的", "形象的", "实际的"]}, {"w": "academic", "p": "/ˌækəˈdemɪk/", "m": "学术的", "d": ["实践的", "商业的", "业余的"]}, {"w": "accelerate", "p": "/əkˈseləreɪt/", "m": "加速", "d": ["减速", "延缓", "停滞"]}, {"w": "accompany", "p": "/əˈkʌmpəni/", "m": "陪伴，伴随", "d": ["离开", "抛弃", "孤立"]}, {"w": "accomplish", "p": "/əˈkʌmplɪʃ/", "m": "完成，实现", "d": ["放弃", "拖延", "失败"]}, {"w": "accumulate", "p": "/əˈkjuːmjəleɪt/", "m": "积累，聚积", "d": ["消耗", "分散", "减少"]}, {"w": "accurate", "p": "/ˈækjərət/", "m": "准确的", "d": ["错误的", "模糊的", "失实的"]}, {"w": "accuse", "p": "/əˈkjuːz/", "m": "指控，指责", "d": ["表扬", "辩护", "原谅"]}, {"w": "acknowledge", "p": "/əkˈnɒlɪdʒ/", "m": "承认；致谢", "d": ["否认", "忽略", "拒绝"]}, {"w": "acquire", "p": "/əˈkwaɪə/", "m": "获得，取得", "d": ["失去", "放弃", "丢失"]}, {"w": "adapt", "p": "/əˈdæpt/", "m": "适应；改编", "d": ["抗拒", "固化", "照搬"]}, {"w": "adequate", "p": "/ˈædɪkwət/", "m": "充足的，适当的", "d": ["匮乏的", "过剩的", "欠缺的"]}, {"w": "adjust", "p": "/əˈdʒʌst/", "m": "调整，适应", "d": ["固定", "扰乱", "破坏"]}, {"w": "admire", "p": "/ədˈmaɪə/", "m": "钦佩，欣赏", "d": ["鄙视", "嫉妒", "漠视"]}, {"w": "admit", "p": "/ədˈmɪt/", "m": "承认；准许进入", "d": ["否认", "拒绝", "排除"]}, {"w": "adopt", "p": "/əˈdɒpt/", "m": "采纳；收养", "d": ["放弃", "拒绝", "抛弃"]}, {"w": "advocate", "p": "/ˈædvəkeɪt/", "m": "提倡，主张", "d": ["反对", "禁止", "抵制"]}, {"w": "affect", "p": "/əˈfekt/", "m": "影响；感动", "d": ["无视", "消除", "保持"]}, {"w": "afford", "p": "/əˈfɔːd/", "m": "负担得起", "d": ["亏欠", "浪费", "挤占"]}, {"w": "aggressive", "p": "/əˈɡresɪv/", "m": "侵略性的；有干劲的", "d": ["温和的", "消极的", "顺从的"]}, {"w": "alter", "p": "/ˈɔːltə/", "m": "改变", "d": ["保持", "维持", "固定"]}, {"w": "alternative", "p": "/ɔːlˈtɜːnətɪv/", "m": "替代的；选择", "d": ["唯一的", "固定的", "必然的"]}, {"w": "ambition", "p": "/æmˈbɪʃn/", "m": "抱负，野心", "d": ["懒惰", "消极", "平庸"]}, {"w": "amount", "p": "/əˈmaʊnt/", "m": "数量；总计", "d": ["零头", "局部", "片段"]}, {"w": "ancestor", "p": "/ˈænsestə/", "m": "祖先", "d": ["后代", "旁系", "来者"]}, {"w": "annual", "p": "/ˈænjuəl/", "m": "每年的", "d": ["每月的", "临时的", "一次的"]}, {"w": "anticipate", "p": "/ænˈtɪsɪpeɪt/", "m": "预期，期望", "d": ["出乎意料", "遗忘", "忽视"]}, {"w": "anxiety", "p": "/æŋˈzaɪəti/", "m": "焦虑，担忧", "d": ["平静", "安心", "从容"]}, {"w": "apparent", "p": "/əˈpærənt/", "m": "明显的；表面的", "d": ["隐蔽的", "模糊的", "内在的"]}, {"w": "appeal", "p": "/əˈpiːl/", "m": "呼吁；吸引", "d": ["拒绝", "排斥", "压制"]}, {"w": "appliance", "p": "/əˈplaɪəns/", "m": "器具，家用电器", "d": ["家具", "装饰", "建筑"]}, {"w": "appoint", "p": "/əˈpɔɪnt/", "m": "任命，指定", "d": ["解雇", "撤职", "推辞"]}, {"w": "appreciate", "p": "/əˈpriːʃieɪt/", "m": "欣赏；感激", "d": ["抱怨", "轻视", "漠视"]}, {"w": "approach", "p": "/əˈprəʊtʃ/", "m": "接近；方法", "d": ["远离", "离开", "脱离"]}, {"w": "appropriate", "p": "/əˈprəʊpriət/", "m": "合适的", "d": ["不当的", "失礼的", "随意的"]}, {"w": "approve", "p": "/əˈpruːv/", "m": "赞成，批准", "d": ["反对", "否决", "拒绝"]}, {"w": "approximate", "p": "/əˈprɒksɪmət/", "m": "大约的", "d": ["精确的", "绝对的", "分毫不差的"]}, {"w": "arbitrary", "p": "/ˈɑːbɪtrəri/", "m": "任意的，武断的", "d": ["合理的", "客观的", "严谨的"]}, {"w": "arise", "p": "/əˈraɪz/", "m": "出现，产生", "d": ["消失", "消退", "结束"]}, {"w": "arouse", "p": "/əˈraʊz/", "m": "引起，唤醒", "d": ["平息", "压制", "催眠"]}, {"w": "assist", "p": "/əˈsɪst/", "m": "协助", "d": ["阻挠", "妨碍", "拖累"]}, {"w": "associate", "p": "/əˈsəʊʃieɪt/", "m": "联想；联系", "d": ["割裂", "分离", "孤立"]}, {"w": "assume", "p": "/əˈsjuːm/", "m": "假定，承担", "d": ["证实", "推卸", "拒绝"]}, {"w": "assure", "p": "/əˈʃʊə/", "m": "保证，使确信", "d": ["怀疑", "恐吓", "欺骗"]}, {"w": "attach", "p": "/əˈtætʃ/", "m": "附上，贴上", "d": ["撕下", "分离", "剥离"]}, {"w": "attempt", "p": "/əˈtempt/", "m": "尝试，企图", "d": ["放弃", "退缩", "逃避"]}, {"w": "attitude", "p": "/ˈætɪtjuːd/", "m": "态度，看法", "d": ["行为", "动作", "仪表"]}, {"w": "attract", "p": "/əˈtrækt/", "m": "吸引", "d": ["排斥", "驱逐", "疏远"]}, {"w": "authority", "p": "/ɔːˈθɒrəti/", "m": "权威；当局", "d": ["无权", "平民", "下属"]}, {"w": "available", "p": "/əˈveɪləbl/", "m": "可获得的，有空的", "d": ["短缺的", "占用的", "无法获得的"]}, {"w": "average", "p": "/ˈævərɪdʒ/", "m": "平均的；普通的", "d": ["极端的", "卓越的", "特殊的"]}, {"w": "avoid", "p": "/əˈvɔɪd/", "m": "避免，回避", "d": ["面对", "迎接", "追求"]}, {"w": "aware", "p": "/əˈweə/", "m": "意识到的", "d": ["无知的", "糊涂的", "蒙在鼓里的"]}, {"w": "balance", "p": "/ˈbæləns/", "m": "平衡；余额", "d": ["失衡", "倾斜", "偏差"]}, {"w": "barrier", "p": "/ˈbæriə/", "m": "障碍，壁垒", "d": ["通道", "便利", "桥梁"]}, {"w": "basis", "p": "/ˈbeɪsɪs/", "m": "基础，根据", "d": ["表面", "结果", "顶端"]}, {"w": "behave", "p": "/bɪˈheɪv/", "m": "表现，举止", "d": ["违抗", "失控", "失常"]}, {"w": "belief", "p": "/bɪˈliːf/", "m": "信念，相信", "d": ["怀疑", "否认", "猜疑"]}, {"w": "benefit", "p": "/ˈbenɪfɪt/", "m": "益处，好处", "d": ["害处", "损失", "弊端"]}, {"w": "boundary", "p": "/ˈbaʊndri/", "m": "边界，界限", "d": ["中心", "核心", "内部"]}, {"w": "brief", "p": "/briːf/", "m": "简短的；简报", "d": ["冗长的", "漫长的", "啰嗦的"]}, {"w": "brilliant", "p": "/ˈbrɪliənt/", "m": "杰出的；明亮的", "d": ["平庸的", "黯淡的", "愚钝的"]}, {"w": "budget", "p": "/ˈbʌdʒɪt/", "m": "预算", "d": ["收入", "账单", "储蓄"]}, {"w": "burden", "p": "/ˈbɜːdn/", "m": "负担", "d": ["轻松", "解脱", "援助"]}, {"w": "campaign", "p": "/kæmˈpeɪn/", "m": "运动，活动", "d": ["休息", "停滞", "散漫"]}, {"w": "capable", "p": "/ˈkeɪpəbl/", "m": "有能力的", "d": ["无能的", "软弱的", "笨拙的"]}, {"w": "capacity", "p": "/kəˈpæsəti/", "m": "能力；容量", "d": ["匮乏", "短缺", "局限"]}, {"w": "capture", "p": "/ˈkæptʃə/", "m": "捕获，捕捉", "d": ["释放", "逃脱", "放弃"]}, {"w": "career", "p": "/kəˈrɪə/", "m": "职业生涯", "d": ["爱好", "消遣", "玩票"]}, {"w": "casual", "p": "/ˈkæʒuəl/", "m": "随意的；临时的", "d": ["正式的", "严肃的", "郑重的"]}, {"w": "category", "p": "/ˈkætəɡəri/", "m": "类别，范畴", "d": ["细节", "个体", "例外"]}, {"w": "caution", "p": "/ˈkɔːʃn/", "m": "谨慎，小心", "d": ["鲁莽", "大意", "冒失"]}, {"w": "cease", "p": "/siːs/", "m": "停止，终止", "d": ["继续", "开始", "持续"]}, {"w": "celebrate", "p": "/ˈselɪbreɪt/", "m": "庆祝", "d": ["哀悼", "埋怨", "忽视"]}, {"w": "challenge", "p": "/ˈtʃælɪndʒ/", "m": "挑战；质疑", "d": ["顺从", "妥协", "附和"]}, {"w": "characteristic", "p": "/ˌkærəktəˈrɪstɪk/", "m": "特征，特点", "d": ["共性", "通则", "例外"]}, {"w": "charge", "p": "/tʃɑːdʒ/", "m": "收费；负责", "d": ["免费", "免除", "退款"]}, {"w": "charity", "p": "/ˈtʃærəti/", "m": "慈善，施舍", "d": ["贪婪", "自私", "剥削"]}, {"w": "chase", "p": "/tʃeɪs/", "m": "追赶，追逐", "d": ["逃离", "躲避", "放弃"]}, {"w": "civil", "p": "/ˈsɪvl/", "m": "公民的；文明的", "d": ["野蛮的", "军事的", "私人的"]}, {"w": "clarify", "p": "/ˈklærɪfaɪ/", "m": "澄清，阐明", "d": ["混淆", "含糊", "掩盖"]}, {"w": "clue", "p": "/kluː/", "m": "线索，提示", "d": ["谜团", "误导", "隐瞒"]}, {"w": "coherent", "p": "/kəʊˈhɪərənt/", "m": "连贯的，一致的", "d": ["杂乱的", "矛盾的", "散乱的"]}, {"w": "collapse", "p": "/kəˈlæps/", "m": "倒塌，崩溃", "d": ["建立", "崛起", "稳固"]}, {"w": "colleague", "p": "/ˈkɒliːɡ/", "m": "同事", "d": ["对手", "上级", "顾客"]}, {"w": "command", "p": "/kəˈmɑːnd/", "m": "命令；指挥", "d": ["服从", "请求", "请示"]}, {"w": "comment", "p": "/ˈkɒment/", "m": "评论，意见", "d": ["沉默", "无视", "事实"]}, {"w": "commercial", "p": "/kəˈmɜːʃl/", "m": "商业的", "d": ["公益的", "学术的", "私人的"]}, {"w": "commit", "p": "/kəˈmɪt/", "m": "犯（错）；承诺", "d": ["逃避", "推脱", "拒绝"]}, {"w": "communicate", "p": "/kəˈmjuːnɪkeɪt/", "m": "交流，沟通", "d": ["隔绝", "沉默", "误解"]}, {"w": "compare", "p": "/kəmˈpeə/", "m": "比较，对比", "d": ["割裂", "混淆", "等同"]}, {"w": "compete", "p": "/kəmˈpiːt/", "m": "竞争，比赛", "d": ["合作", "退让", "配合"]}, {"w": "complain", "p": "/kəmˈpleɪn/", "m": "抱怨，投诉", "d": ["称赞", "感激", "满足"]}, {"w": "complex", "p": "/ˈkɒmpleks/", "m": "复杂的", "d": ["简单的", "单一的", "浅显的"]}, {"w": "component", "p": "/kəmˈpəʊnənt/", "m": "组成部分，部件", "d": ["整体", "全部", "总和"]}, {"w": "concentrate", "p": "/ˈkɒnsntreɪt/", "m": "集中（注意力）", "d": ["分散", "分心", "发散"]}, {"w": "concern", "p": "/kənˈsɜːn/", "m": "关心；担忧", "d": ["冷漠", "无视", "轻视"]}, {"w": "conclude", "p": "/kənˈkluːd/", "m": "结束；得出结论", "d": ["开始", "发起", "怀疑"]}, {"w": "conduct", "p": "/kənˈdʌkt/", "m": "进行；实施", "d": ["停止", "中止", "放弃"]}, {"w": "confess", "p": "/kənˈfes/", "m": "承认，坦白", "d": ["否认", "隐瞒", "抵赖"]}, {"w": "confine", "p": "/kənˈfaɪn/", "m": "限制，局限", "d": ["解放", "放宽", "扩张"]}, {"w": "confirm", "p": "/kənˈfɜːm/", "m": "确认，证实", "d": ["否认", "质疑", "推翻"]}, {"w": "conflict", "p": "/ˈkɒnflɪkt/", "m": "冲突，矛盾", "d": ["一致", "和谐", "妥协"]}, {"w": "congratulate", "p": "/kənˈɡrætʃuleɪt/", "m": "祝贺", "d": ["嘲笑", "责备", "埋怨"]}, {"w": "consequence", "p": "/ˈkɒnsɪkwəns/", "m": "结果，后果", "d": ["原因", "前提", "起点"]}, {"w": "conservative", "p": "/kənˈsɜːvətɪv/", "m": "保守的", "d": ["激进的", "开放的", "前卫的"]}, {"w": "considerable", "p": "/kənˈsɪdərəbl/", "m": "相当大的", "d": ["微小的", "可忽略的", "少量的"]}, {"w": "consist", "p": "/kənˈsɪst/", "m": "由…组成；在于", "d": ["分裂", "分离", "排斥"]}, {"w": "constant", "p": "/ˈkɒnstənt/", "m": "不断的；恒定的", "d": ["变化的", "间歇的", "短暂的"]}, {"w": "construct", "p": "/kənˈstrʌkt/", "m": "建造，构建", "d": ["拆除", "破坏", "瓦解"]}, {"w": "consume", "p": "/kənˈsjuːm/", "m": "消耗，消费", "d": ["节约", "储存", "生产"]}, {"w": "contain", "p": "/kənˈteɪn/", "m": "包含，容纳", "d": ["排除", "缺少", "溢出"]}, {"w": "contemporary", "p": "/kənˈtemprəri/", "m": "当代的；同时代的", "d": ["古代的", "过时的", "未来的"]}, {"w": "context", "p": "/ˈkɒntekst/", "m": "上下文，语境", "d": ["孤立", "断章", "片段"]}, {"w": "convince", "p": "/kənˈvɪns/", "m": "说服，使信服", "d": ["动摇", "反驳", "怀疑"]}, {"w": "cooperate", "p": "/kəʊˈɒpəreɪt/", "m": "合作", "d": ["对抗", "竞争", "拆台"]}, {"w": "cope", "p": "/kəʊp/", "m": "应付，处理", "d": ["逃避", "放弃", "退缩"]}, {"w": "core", "p": "/kɔː/", "m": "核心，中心", "d": ["表面", "边缘", "外围"]}, {"w": "correspond", "p": "/ˌkɒrəˈspɒnd/", "m": "符合；通信", "d": ["矛盾", "背离", "不符"]}, {"w": "cost", "p": "/kɒst/", "m": "花费，成本", "d": ["收益", "利润", "节省"]}, {"w": "courage", "p": "/ˈkʌrɪdʒ/", "m": "勇气", "d": ["胆怯", "懦弱", "畏惧"]}, {"w": "crash", "p": "/kræʃ/", "m": "碰撞；崩溃", "d": ["平稳", "顺利", "启动"]}, {"w": "create", "p": "/kriˈeɪt/", "m": "创造，创作", "d": ["破坏", "毁灭", "模仿"]}, {"w": "credit", "p": "/ˈkredɪt/", "m": "信用；赞扬", "d": ["负债", "批评", "怀疑"]}, {"w": "crime", "p": "/kraɪm/", "m": "犯罪，罪行", "d": ["守法", "善行", "功绩"]}, {"w": "crisis", "p": "/ˈkraɪsɪs/", "m": "危机", "d": ["稳定", "繁荣", "平安"]}, {"w": "critical", "p": "/ˈkrɪtɪkl/", "m": "批判的；关键的", "d": ["赞美的", "次要的", "无关紧要的"]}, {"w": "cruel", "p": "/ˈkruːəl/", "m": "残酷的", "d": ["仁慈的", "善良的", "温柔的"]}, {"w": "cultivate", "p": "/ˈkʌltɪveɪt/", "m": "培养；耕作", "d": ["荒废", "压制", "摧残"]}, {"w": "cure", "p": "/kjʊə/", "m": "治愈，治疗", "d": ["伤害", "致病", "加重"]}, {"w": "curious", "p": "/ˈkjʊəriəs/", "m": "好奇的", "d": ["冷漠的", "厌烦的", "无趣的"]}, {"w": "current", "p": "/ˈkʌrənt/", "m": "当前的；水流", "d": ["过去的", "过时的", "未来的"]}, {"w": "decade", "p": "/ˈdekeɪd/", "m": "十年", "d": ["一天", "一季", "世纪"]}, {"w": "decline", "p": "/dɪˈklaɪn/", "m": "下降；拒绝", "d": ["上升", "增长", "接受"]}, {"w": "defeat", "p": "/dɪˈfiːt/", "m": "击败；失败", "d": ["胜利", "获胜", "成功"]}, {"w": "defend", "p": "/dɪˈfend/", "m": "防御，辩护", "d": ["进攻", "指控", "放弃"]}, {"w": "define", "p": "/dɪˈfaɪn/", "m": "定义，界定", "d": ["混淆", "模糊", "泛化"]}, {"w": "definite", "p": "/ˈdefɪnət/", "m": "明确的，肯定的", "d": ["含糊的", "不定的", "可疑的"]}, {"w": "delay", "p": "/dɪˈleɪ/", "m": "延迟，耽搁", "d": ["提前", "加速", "准时"]}, {"w": "deliver", "p": "/dɪˈlɪvə/", "m": "递送；发表", "d": ["扣留", "取回", "撤回"]}, {"w": "demand", "p": "/dɪˈmɑːnd/", "m": "要求；需求", "d": ["放弃", "供应", "迎合"]}, {"w": "demonstrate", "p": "/ˈdemənstreɪt/", "m": "证明；演示", "d": ["否认", "掩盖", "隐藏"]}, {"w": "deny", "p": "/dɪˈnaɪ/", "m": "否认，拒绝", "d": ["承认", "同意", "接受"]}, {"w": "depart", "p": "/dɪˈpɑːt/", "m": "离开，出发", "d": ["到达", "抵达", "停留"]}, {"w": "depend", "p": "/dɪˈpend/", "m": "依靠，取决于", "d": ["独立", "脱离", "自足"]}, {"w": "deposit", "p": "/dɪˈpɒzɪt/", "m": "存款；沉积物", "d": ["取款", "提取", "取走"]}, {"w": "depress", "p": "/dɪˈpres/", "m": "使沮丧；压低", "d": ["振奋", "抬高", "鼓舞"]}, {"w": "derive", "p": "/dɪˈraɪv/", "m": "源于；获得", "d": ["割裂", "失去", "断绝"]}, {"w": "describe", "p": "/dɪˈskraɪb/", "m": "描述", "d": ["扭曲", "隐瞒", "篡改"]}, {"w": "deserve", "p": "/dɪˈzɜːv/", "m": "应得，值得", "d": ["愧对", "辜负", "配不上"]}, {"w": "desire", "p": "/dɪˈzaɪə/", "m": "渴望，欲望", "d": ["厌恶", "冷淡", "排斥"]}, {"w": "desperate", "p": "/ˈdespərət/", "m": "绝望的；拼命的", "d": ["从容的", "乐观的", "悠闲的"]}, {"w": "despite", "p": "/dɪˈspaɪt/", "m": "尽管，不管", "d": ["因为", "由于", "鉴于"]}, {"w": "destination", "p": "/ˌdestɪˈneɪʃn/", "m": "目的地", "d": ["起点", "出发地", "途经点"]}, {"w": "destroy", "p": "/dɪˈstrɔɪ/", "m": "破坏，摧毁", "d": ["建设", "保护", "保存"]}, {"w": "detail", "p": "/ˈdiːteɪl/", "m": "细节", "d": ["整体", "概况", "全貌"]}, {"w": "detect", "p": "/dɪˈtekt/", "m": "察觉，探测", "d": ["忽略", "遗漏", "掩盖"]}, {"w": "determine", "p": "/dɪˈtɜːmɪn/", "m": "决定；确定", "d": ["犹豫", "含糊", "动摇"]}, {"w": "develop", "p": "/dɪˈveləp/", "m": "发展；开发", "d": ["停滞", "萎缩", "退化"]}, {"w": "differ", "p": "/ˈdɪfə/", "m": "不同，相异", "d": ["相同", "一致", "雷同"]}, {"w": "digest", "p": "/daɪˈdʒest/", "m": "消化；领会", "d": ["窒息", "硬吞", "囫囵"]}, {"w": "disappoint", "p": "/ˌdɪsəˈpɔɪnt/", "m": "使失望", "d": ["满足", "欣慰", "如愿"]}, {"w": "disaster", "p": "/dɪˈzɑːstə/", "m": "灾难", "d": ["福音", "幸事", "好运"]}, {"w": "discard", "p": "/dɪsˈkɑːd/", "m": "丢弃，抛弃", "d": ["保留", "收藏", "采纳"]}, {"w": "discharge", "p": "/dɪsˈtʃɑːdʒ/", "m": "解除；排放", "d": ["充入", "雇佣", "承担"]}, {"w": "discipline", "p": "/ˈdɪsəplɪn/", "m": "纪律；学科", "d": ["散漫", "放纵", "无序"]}, {"w": "discount", "p": "/ˈdɪskaʊnt/", "m": "折扣；低估", "d": ["溢价", "加价", "重视"]}, {"w": "discourage", "p": "/dɪsˈkʌrɪdʒ/", "m": "使气馁，阻拦", "d": ["鼓励", "支持", "助长"]}, {"w": "discover", "p": "/dɪˈskʌvə/", "m": "发现", "d": ["掩盖", "隐藏", "埋没"]}, {"w": "discriminate", "p": "/dɪˈskrɪmɪneɪt/", "m": "歧视；区分", "d": ["一视同仁", "混同", "平等"]}, {"w": "dismiss", "p": "/dɪsˈmɪs/", "m": "解雇；驳回", "d": ["聘用", "受理", "采纳"]}, {"w": "disorder", "p": "/dɪsˈɔːdə/", "m": "混乱；失调", "d": ["秩序", "整齐", "健康"]}, {"w": "display", "p": "/dɪˈspleɪ/", "m": "展示，显示", "d": ["隐藏", "掩盖", "收藏"]}, {"w": "dispute", "p": "/dɪˈspjuːt/", "m": "争论，争端", "d": ["一致", "共识", "和解"]}, {"w": "distinct", "p": "/dɪˈstɪŋkt/", "m": "明显的；不同的", "d": ["模糊的", "相似的", "混淆的"]}, {"w": "distinguish", "p": "/dɪˈstɪŋɡwɪʃ/", "m": "区分，辨别", "d": ["混淆", "等同", "混同"]}, {"w": "distress", "p": "/dɪˈstres/", "m": "痛苦，忧虑", "d": ["安逸", "舒适", "快乐"]}, {"w": "distribute", "p": "/dɪˈstrɪbjuːt/", "m": "分发，分配", "d": ["收集", "集中", "囤积"]}, {"w": "disturb", "p": "/dɪˈstɜːb/", "m": "打扰，扰乱", "d": ["安抚", "平静", "安宁"]}, {"w": "divide", "p": "/dɪˈvaɪd/", "m": "分开，划分", "d": ["合并", "统一", "联合"]}, {"w": "divorce", "p": "/dɪˈvɔːs/", "m": "离婚；分离", "d": ["结婚", "结合", "联姻"]}, {"w": "doubt", "p": "/daʊt/", "m": "怀疑", "d": ["相信", "确信", "信任"]}, {"w": "drift", "p": "/drɪft/", "m": "漂移，漂泊", "d": ["固定", "停泊", "扎根"]}, {"w": "duration", "p": "/djʊˈreɪʃn/", "m": "持续时间", "d": ["瞬间", "片刻", "间歇"]}, {"w": "effective", "p": "/ɪˈfektɪv/", "m": "有效的", "d": ["无效的", "徒劳的", "无用的"]}, {"w": "efficient", "p": "/ɪˈfɪʃnt/", "m": "高效的", "d": ["低效的", "拖沓的", "笨拙的"]}, {"w": "eliminate", "p": "/ɪˈlɪmɪneɪt/", "m": "消除，淘汰", "d": ["保留", "增加", "吸纳"]}, {"w": "emotion", "p": "/ɪˈməʊʃn/", "m": "情感，情绪", "d": ["理智", "冷静", "无情"]}, {"w": "emphasize", "p": "/ˈemfəsaɪz/", "m": "强调", "d": ["轻视", "淡化", "忽略"]}, {"w": "employ", "p": "/ɪmˈplɔɪ/", "m": "雇佣；使用", "d": ["解雇", "辞退", "弃用"]}, {"w": "enable", "p": "/ɪˈneɪbl/", "m": "使能够", "d": ["阻碍", "阻止", "妨碍"]}, {"w": "encounter", "p": "/ɪnˈkaʊntə/", "m": "遇到；遭遇", "d": ["避开", "躲过", "错过"]}, {"w": "encourage", "p": "/ɪnˈkʌrɪdʒ/", "m": "鼓励", "d": ["打击", "阻拦", "劝阻"]}, {"w": "endure", "p": "/ɪnˈdjʊə/", "m": "忍受，持久", "d": ["逃避", "屈服", "崩溃"]}, {"w": "enforce", "p": "/ɪnˈfɔːs/", "m": "执行，实施", "d": ["废止", "违背", "放任"]}, {"w": "engage", "p": "/ɪnˈɡeɪdʒ/", "m": "从事；吸引", "d": ["退出", "脱离", "疏离"]}, {"w": "enormous", "p": "/ɪˈnɔːməs/", "m": "巨大的", "d": ["微小的", "渺小的", "纤细的"]}, {"w": "ensure", "p": "/ɪnˈʃʊə/", "m": "确保", "d": ["危及", "放任", "忽视"]}, {"w": "entail", "p": "/ɪnˈteɪl/", "m": "使必需，牵涉", "d": ["排除", "免除", "规避"]}, {"w": "envelope", "p": "/ˈenvələʊp/", "m": "信封", "d": ["内容", "信纸", "包裹"]}, {"w": "environment", "p": "/ɪnˈvaɪrənmənt/", "m": "环境", "d": ["内心", "本质", "本体"]}, {"w": "envy", "p": "/ˈenvi/", "m": "嫉妒，羡慕", "d": ["鄙视", "不屑", "同情"]}, {"w": "erupt", "p": "/ɪˈrʌpt/", "m": "爆发，喷发", "d": ["平息", "熄灭", "消退"]}, {"w": "escape", "p": "/ɪˈskeɪp/", "m": "逃跑，逃避", "d": ["面对", "遭遇", "捕捉"]}, {"w": "essential", "p": "/ɪˈsenʃl/", "m": "必不可少的；本质的", "d": ["可有可无的", "次要的", "表面的"]}, {"w": "establish", "p": "/ɪˈstæblɪʃ/", "m": "建立，确立", "d": ["推翻", "废除", "瓦解"]}, {"w": "estimate", "p": "/ˈestɪmeɪt/", "m": "估计，估价", "d": ["精确计算", "核实", "确认"]}, {"w": "eventually", "p": "/ɪˈventʃuəli/", "m": "最终，终于", "d": ["起初", "暂时", "从未"]}, {"w": "evidence", "p": "/ˈevɪdəns/", "m": "证据", "d": ["猜测", "谣言", "臆测"]}, {"w": "evolve", "p": "/ɪˈvɒlv/", "m": "进化，发展", "d": ["退化", "停滞", "衰变"]}, {"w": "exception", "p": "/ɪkˈsepʃn/", "m": "例外", "d": ["惯例", "通则", "常规"]}, {"w": "excess", "p": "/ˈekses/", "m": "过量，过剩", "d": ["不足", "短缺", "匮乏"]}, {"w": "exchange", "p": "/ɪksˈtʃeɪndʒ/", "m": "交换，交流", "d": ["保留", "独占", "扣留"]}, {"w": "expert", "p": "/ˈekspɜːt/", "m": "专家；熟练的", "d": ["新手", "外行", "生手"]}, {"w": "explore", "p": "/ɪkˈsplɔː/", "m": "探索，勘探", "d": ["忽略", "搁置", "回避"]}, {"w": "export", "p": "/ˈekspɔːt/", "m": "出口", "d": ["进口", "输入", "引入"]}, {"w": "expose", "p": "/ɪkˈspəʊz/", "m": "暴露，揭露", "d": ["掩盖", "隐藏", "遮掩"]}, {"w": "extend", "p": "/ɪkˈstend/", "m": "延伸，扩展", "d": ["缩短", "收缩", "中止"]}, {"w": "extensive", "p": "/ɪkˈstensɪv/", "m": "广泛的，大量的", "d": ["有限的", "狭窄的", "少量的"]}, {"w": "extent", "p": "/ɪkˈstent/", "m": "程度，范围", "d": ["局部", "点", "极限"]}, {"w": "external", "p": "/ɪkˈstɜːnl/", "m": "外部的", "d": ["内部的", "内在的", "体己的"]}, {"w": "extraordinary", "p": "/ɪkˈstrɔːdnri/", "m": "非凡的，特别的", "d": ["平凡的", "普通的", "寻常的"]}, {"w": "extreme", "p": "/ɪkˈstriːm/", "m": "极端的；极度", "d": ["适中的", "温和的", "折中的"]}, {"w": "fade", "p": "/feɪd/", "m": "褪色，逐渐消失", "d": ["变亮", "增强", "显现"]}, {"w": "faint", "p": "/feɪnt/", "m": "微弱的；晕倒", "d": ["强烈的", "清晰的", "清醒"]}, {"w": "familiar", "p": "/fəˈmɪliə/", "m": "熟悉的", "d": ["陌生的", "生疏的", "罕见的"]}, {"w": "feature", "p": "/ˈfiːtʃə/", "m": "特征；以…为特色", "d": ["忽略", "抹平", "掩盖"]}, {"w": "federal", "p": "/ˈfedərəl/", "m": "联邦的", "d": ["地方的", "州的", "私人的"]}, {"w": "fiction", "p": "/ˈfɪkʃn/", "m": "小说；虚构", "d": ["事实", "真实", "纪实"]}, {"w": "flee", "p": "/fliː/", "m": "逃离，逃避", "d": ["面对", "留下", "追赶"]}, {"w": "flexible", "p": "/ˈfleksəbl/", "m": "灵活的，柔韧的", "d": ["僵硬的", "死板的", "固定的"]}, {"w": "focus", "p": "/ˈfəʊkəs/", "m": "集中；焦点", "d": ["分散", "发散", "模糊"]}, {"w": "forbid", "p": "/fəˈbɪd/", "m": "禁止", "d": ["允许", "许可", "批准"]}, {"w": "forecast", "p": "/ˈfɔːkɑːst/", "m": "预测，预报", "d": ["回顾", "总结", "臆测"]}, {"w": "forge", "p": "/fɔːdʒ/", "m": "锻造；伪造", "d": ["拆毁", "如实", "仿造"]}, {"w": "forgive", "p": "/fəˈɡɪv/", "m": "原谅，宽恕", "d": ["责怪", "记恨", "追究"]}, {"w": "former", "p": "/ˈfɔːmə/", "m": "以前的；前者", "d": ["后来的", "现在的", "后者"]}, {"w": "fortune", "p": "/ˈfɔːtʃuːn/", "m": "财富；运气", "d": ["贫穷", "厄运", "不幸"]}, {"w": "fragile", "p": "/ˈfrædʒaɪl/", "m": "脆弱的，易碎的", "d": ["坚固的", "结实的", "强韧的"]}, {"w": "frequent", "p": "/ˈfriːkwənt/", "m": "频繁的", "d": ["稀少的", "偶尔的", "罕见的"]}, {"w": "fresh", "p": "/freʃ/", "m": "新鲜的；清新的", "d": ["陈腐的", "过期的", "浑浊的"]}, {"w": "frustrate", "p": "/frʌˈstreɪt/", "m": "使沮丧，挫败", "d": ["满足", "支持", "成全"]}, {"w": "function", "p": "/ˈfʌŋkʃn/", "m": "功能；运转", "d": ["失灵", "瘫痪", "故障"]}, {"w": "fundamental", "p": "/ˌfʌndəˈmentl/", "m": "基本的，根本的", "d": ["次要的", "表面的", "细枝末节的"]}, {"w": "furthermore", "p": "/ˈfɜːðəmɔː/", "m": "此外，而且", "d": ["然而", "因此", "反之"]}, {"w": "graceful", "p": "/ˈɡreɪsfl/", "m": "优雅的", "d": ["笨拙的", "粗俗的", "生硬的"]}, {"w": "gradual", "p": "/ˈɡrædʒuəl/", "m": "逐渐的", "d": ["突然的", "骤然的", "突变的"]}, {"w": "grant", "p": "/ɡrɑːnt/", "m": "授予；同意", "d": ["拒绝", "驳回", "剥夺"]}, {"w": "grateful", "p": "/ˈɡreɪtfl/", "m": "感激的", "d": ["不满的", "忘恩负义的", "怨恨的"]}, {"w": "guarantee", "p": "/ˌɡærənˈtiː/", "m": "保证，担保", "d": ["违约", "反悔", "食言"]}, {"w": "guidance", "p": "/ˈɡaɪdns/", "m": "指导，引导", "d": ["误导", "放任", "自流"]}, {"w": "habit", "p": "/ˈhæbɪt/", "m": "习惯", "d": ["陌生", "生疏", "偶发"]}, {"w": "halt", "p": "/hɔːlt/", "m": "停止", "d": ["继续", "前进", "启动"]}, {"w": "household", "p": "/ˈhaʊshəʊld/", "m": "家庭的；一家人", "d": ["公共的", "外人的", "集体的"]}, {"w": "illustrate", "p": "/ˈɪləstreɪt/", "m": "阐明；举例说明", "d": ["混淆", "模糊", "掩盖"]}, {"w": "immerse", "p": "/ɪˈmɜːs/", "m": "使沉浸", "d": ["抽离", "脱离", "拔出"]}, {"w": "impact", "p": "/ˈɪmpækt/", "m": "影响，冲击", "d": ["无关", "微弱", "缓冲"]}, {"w": "indicate", "p": "/ˈɪndɪkeɪt/", "m": "表明，指示", "d": ["掩盖", "隐瞒", "误导"]}, {"w": "indifferent", "p": "/ɪnˈdɪfrənt/", "m": "漠不关心的", "d": ["关心的", "热心的", "在意的"]}, {"w": "influence", "p": "/ˈɪnfluəns/", "m": "影响", "d": ["无关", "无力", "被动"]}, {"w": "instance", "p": "/ˈɪnstəns/", "m": "例子，实例", "d": ["整体", "概括", "通则"]}, {"w": "judge", "p": "/dʒʌdʒ/", "m": "判断；法官", "d": ["武断", "臆测", "放弃"]}, {"w": "operate", "p": "/ˈɒpəreɪt/", "m": "操作；运转", "d": ["停摆", "关闭", "失灵"]}, {"w": "oppose", "p": "/əˈpəʊz/", "m": "反对", "d": ["支持", "赞同", "拥护"]}, {"w": "particle", "p": "/ˈpɑːtɪkl/", "m": "微粒，粒子", "d": ["整体", "巨物", "大块"]}, {"w": "perceive", "p": "/pəˈsiːv/", "m": "察觉，认为", "d": ["忽略", "无视", "误解"]}, {"w": "plant", "p": "/plɑːnt/", "m": "植物；种植", "d": ["动物", "采伐", "铲除"]}, {"w": "plenty", "p": "/ˈplenti/", "m": "大量，充裕", "d": ["匮乏", "短缺", "稀缺"]}, {"w": "predict", "p": "/prɪˈdɪkt/", "m": "预测", "d": ["回顾", "总结", "臆断"]}, {"w": "prefer", "p": "/prɪˈfɜː/", "m": "更喜欢", "d": ["厌恶", "排斥", "嫌弃"]}, {"w": "preside", "p": "/prɪˈzaɪd/", "m": "主持", "d": ["旁听", "参与", "缺席"]}, {"w": "prestige", "p": "/preˈstiːdʒ/", "m": "声望", "d": ["耻辱", "卑微", "恶名"]}, {"w": "presumably", "p": "/prɪˈzjuːməbli/", "m": "大概，推测", "d": ["肯定", "确定", "无疑"]}, {"w": "prohibit", "p": "/prəˈhɪbɪt/", "m": "禁止", "d": ["允许", "许可", "批准"]}, {"w": "react", "p": "/riˈækt/", "m": "反应", "d": ["无动于衷", "漠视", "忽略"]}, {"w": "resort", "p": "/rɪˈzɔːt/", "m": "求助；度假胜地", "d": ["回避", "放弃", "逃避"]}, {"w": "rival", "p": "/ˈraɪvl/", "m": "对手，竞争者", "d": ["盟友", "伙伴", "同伴"]}, {"w": "situate", "p": "/ˈsɪtʃueɪt/", "m": "使位于", "d": ["移走", "搬离", "脱离"]}, {"w": "swing", "p": "/swɪŋ/", "m": "摇摆", "d": ["固定", "稳定", "静止"]}, {"w": "testify", "p": "/ˈtestɪfaɪ/", "m": "作证，证明", "d": ["否认", "隐瞒", "沉默"]}]};
+</script>
+<script>
+(function(){
+'use strict';
+
+if (typeof window.VOCAB === 'undefined'){
+  document.querySelector('.stage').innerHTML =
+    '<div style="padding:40px;text-align:center;font-size:13px;color:#8c8c8c">' +
+    '词库加载失败：请重新下载完整的单文件版 HTML。</div>';
+  return;
+}
+const VOCAB = window.VOCAB;
+
+/* ============ 参数 ============ */
+const N = 6;
+const DECAY_BASE = 0.0045;   // 基础遗忘速度（放慢，留出反应时间）
+const LIGHT_UP   = 0.55;     // 答对回到液态
+const PENALTY    = 0.10;     // 答错扣分（比原来轻）
+const REINFORCE  = 0.72;     // 复习后衰减变慢（越小越慢）
+const GAS_MULT   = 1.6;      // 气态衰减倍率（原 1.8）
+const GRACE      = 6;        // 开局缓冲秒数，期间不衰减
+const BROKE_HOLD = 1.6;      // 断键动画时长（秒），保留原断键过程
+const ROUNDS     = 30;
+const BREAK_AT   = 0.0;
+const SOLID_V    = 0.6;   // v > 0.6 为固态（不可点）
+const START_V    = 0.55;  // 开局进入液态，避免"开局点不动"
+
+/* ============ 词根表 ============ */
+const ROOTS = [
+  ['spect','看'],['spec','看'],['vis','看'],['vid','看见'],['aud','听'],
+  ['port','搬运'],['dict','说'],['duct','引导'],['ject','投掷'],['tract','拉'],
+  ['form','形状'],['scrib','写'],['script','写'],['cap','抓'],['cept','拿'],
+  ['ven','来'],['vent','来'],['vert','转'],['vers','转'],['fer','带'],
+  ['pos','放置'],['pon','放'],['struct','建造'],['ceed','走'],['cede','退让'],
+  ['pend','悬挂'],['pens','称量'],['rupt','断'],['sign','记号'],['voc','声音'],
+  ['vok','叫喊'],['mem','记忆'],['nov','新'],['aqu','水'],['terr','地'],
+  ['sol','太阳'],['luc','光'],['lumin','光'],['vac','空'],['cred','相信'],
+  ['path','感受'],['gen','产生'],['log','言语'],['logy','学问'],['man','手'],
+  ['pel','推'],['puls','推'],['sequ','跟随'],['secut','跟随'],['tact','接触'],
+  ['trans','跨越'],['inter','之间'],['intro','向内'],['super','在上']
+].sort((a,b)=>b[0].length-a[0].length);
+
+const AFFIX = [
+  ['in','向内','im','il','ir'],['ex','向外'],['re','再'],['pre','预先'],['post','之后'],
+  ['trans','跨越'],['inter','相互'],['sub','在下'],['super','在上'],['de','向下'],
+  ['con','共同','com','col','cor'],['pro','向前'],['anti','对抗'],['auto','自动'],
+  ['uni','单一'],['bi','双'],['multi','多'],['mis','错误'],['dis','否定'],
+  ['un','不'],['non','非'],['over','过度'],['under','不足'],['out','超出'],
+  ['or','人'],['er','者'],['ist','主义者'],['ity','性质'],['tion','行为'],
+  ['ment','状态'],['ness','性质'],['ful','充满'],['less','无'],['able','可…的'],['al','…的'],['ly','地']
+];
+
+function analyze(word){
+  const w = (word||'').toLowerCase();
+  let best = null;
+  for (const arr of ROOTS){
+    const k = arr[0], cn = arr[1];
+    let from = 0, i;
+    while ((i = w.indexOf(k, from)) >= 0){
+      const pre = w.slice(0,i).replace(/[^a-z]/g,'');
+      const suf = w.slice(i+k.length).replace(/[^a-z]/g,'');
+      if (pre.length >= 2 || suf.length >= 2){
+        const score = k.length + (pre.length>=2?2:0) + (suf.length>=2?2:0);
+        if (!best || score > best.score) best = { k, cn, pre, suf, score };
+      }
+      from = i + 1;
+    }
+  }
+  if (best){
+    const hit = AFFIX.find(a => best.pre && (best.pre === a[0] || best.pre.endsWith(a[0])));
+    return {
+      root: best.k, rootCn: best.cn,
+      h1: best.pre || '-', h1Cn: hit ? hit[1] : '修饰成分',
+      h2: best.suf || (w.length > 6 ? w.slice(0,5) : w),
+      h2IsSuffix: !!best.suf,
+      strict: true
+    };
+  }
+  const half = Math.max(1, Math.floor(w.length/2));
+  return {
+    root: w.slice(0,half), rootCn: '核心音节',
+    h1: w.slice(half) || '-', h1Cn: '修饰成分',
+    h2: w.length > 6 ? w.slice(0,5) : w, h2IsSuffix: false, strict: false
+  };
+}
+
+/* ============ 状态 ============ */
+let LEVEL = 4, DIR = 'e2c', STRICT = false;
+let score = 0, combo = 0, maxCombo = 0, answered = 0;
+let last = 0, over = false, paused = false, wrongMode = false, booted = false, grace = 0;
+let mols = [], cur = null, water = 0.4, left = ROUNDS;
+let wrongPool = [];
+const wrongMap = {};
+const savedWrong = {};   // 跨局累计错词
+
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+const mask = $('mask'), overlay = $('overlay'), optsEl = $('opts');
+const scoreEl = $('score'), comboEl = $('combo'), phaseEl = $('phase'), clockEl = $('clock');
+const wrongList = $('wrongList');
+
+/* ============ 词库 ============ */
+const LISTS = { 4: VOCAB.cet4 || [], 6: VOCAB.cet6 || [] };
+const STRICT_CACHE = {};
+function isStrict(v){
+  if (STRICT_CACHE[v.w] === undefined) STRICT_CACHE[v.w] = analyze(v.w).strict;
+  return STRICT_CACHE[v.w];
+}
+function baseList(){ return wrongMode ? (wrongPool.length ? wrongPool : LISTS[4]) : (LISTS[LEVEL] || []); }
+function pool(){
+  return baseList()
+    .map(v => (typeof v === 'string' ? (LISTS[4].concat(LISTS[6]).find(x=>x.w===v) || {w:v, p:'', m:v, d:[]}) : v))
+    .map(v => ({ w:v.w, ipa:v.p, cn:v.m, d:v.d || [] }))
+    .filter(v => v.d.length >= 3 && v.cn && (!STRICT || isStrict(v)));
+}
+function pickItem(){
+  const P = pool();
+  if (P.length) return P[Math.floor(Math.random()*P.length)];
+  return { w:'abandon', ipa:'/əˈbændən/', cn:'放弃', d:['坚持','保留','维持'] };
+}
+function makeItem(){ return { it: pickItem(), dir: DIR }; }
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){ const k=Math.floor(Math.random()*(i+1)); [a[i],a[k]]=[a[k],a[i]]; } return a; }
+
+/* ============ 答题弹窗 ============ */
+function startOne(mol){
+  const { it, dir } = makeItem();
+  cur = { it, dir, mol, done:false };
+  const a = analyze(it.w);
+  const showStruct = (dir === 'e2c');   // Bug2：中译英不泄露答案，答题阶段隐藏构词结构
+  $('molMini').style.visibility = showStruct ? 'visible' : 'hidden';
+  $('qTag').textContent = dir === 'e2c' ? '英译中 · 看单词选释义' : '中译英 · 看释义选单词';
+  if (showStruct){
+    $('mO').firstChild.textContent  = a.root;
+    $('mO').lastChild.textContent   = 'O 词根·' + a.rootCn;
+    $('mH1').firstChild.textContent = a.h1;
+    $('mH1').lastChild.textContent  = 'H1 词缀·' + a.h1Cn;
+    $('mH2').firstChild.textContent = a.h2IsSuffix ? ('-'+a.h2) : a.h2;
+    $('mH2').lastChild.textContent  = a.h2IsSuffix ? 'H2 后缀' : 'H2 合成词';
+  }
+  $('qWord').textContent = dir === 'e2c' ? it.w : it.cn;
+  $('qIpa').textContent  = dir === 'e2c'
+    ? (it.ipa + '　键：' + a.root + '(' + a.rootCn + ')' + ((a.h1 && a.h1 !== '-') ? ' ＋ ' + a.h1 + '(' + a.h1Cn + ')' : ''))
+    : '选出对应单词（答对后展示化学键结构）';
+  const opts = [];
+  if (dir === 'e2c'){
+    it.d.forEach(x => opts.push({t:x, ok:false}));
+    opts.push({t:it.cn, ok:true});
+  } else {
+    const cand = LISTS[LEVEL].filter(v => v.w !== it.w && Math.abs(v.w.length - it.w.length) <= 1 && v.m && v.d && v.d.length >= 3);
+    const src = cand.length >= 3 ? cand : LISTS[LEVEL].filter(v => v.w !== it.w && v.m);
+    shuffle(src).slice(0,3).forEach(v => opts.push({t:v.w, ok:false}));
+    opts.push({t:it.w, ok:true});
+  }
+  optsEl.innerHTML = '';
+  shuffle(opts).forEach(o => {
+    const b = document.createElement('button');
+    b.className = 'opt'; b.textContent = o.t;
+    b.onclick = () => answer(o.ok, b);
+    optsEl.appendChild(b);
+  });
+  mask.classList.add('show');
+}
+
+function closeMask(){
+  mask.classList.remove('show');
+  if (!over) paused = false;
+}
+
+function answer(ok, btn){
+  if (!cur || cur.done) return;
+  cur.done = true;
+  const { it, dir, mol } = cur;
+  const right = dir === 'e2c' ? it.cn : it.w;
+  [...optsEl.children].forEach(c => {
+    c.style.pointerEvents = 'none';
+    if (c.textContent === right) c.classList.add('right');
+  });
+  answered++;
+  if (ok){
+    btn.classList.add('right');
+    score += 10 + combo; combo++; maxCombo = Math.max(maxCombo, combo);
+    if (mol && !mol.dead){
+      mol.v = Math.min(1, mol.v + LIGHT_UP);
+      mol.decay *= REINFORCE;
+      mol.flash = 1;
+    }
+    water = Math.min(1, water + 0.06);
+  } else {
+    btn && btn.classList.add('wrong');
+    combo = 0;
+    if (!wrongMap[it.w]) wrongMap[it.w] = { w:it.w, ipa:it.ipa, cn:it.cn, n:0 };
+    wrongMap[it.w].n++;
+    if (!savedWrong[it.w]) savedWrong[it.w] = { w:it.w, ipa:it.ipa, cn:it.cn, n:0 };
+    savedWrong[it.w].n++;
+    if (mol && !mol.dead) mol.v = Math.max(0, mol.v - PENALTY);
+    water = Math.max(0.05, water - 0.05);
+  }
+  scoreEl.textContent = score; comboEl.textContent = combo;
+  setTimeout(() => {
+    closeMask();
+    if (answered >= ROUNDS && !over) end(true);
+  }, ok ? 380 : 820);
+}
+
+/* ============ 画布 ============ */
+function resize(){
+  const r = cv.parentElement.getBoundingClientRect();
+  const W = Math.max(320, r.width), H = Math.max(300, r.height || 440);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = W * dpr; cv.height = H * dpr;
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const old = mols;
+  const colN = N <= 4 ? 2 : 3, rowN = Math.ceil(N/colN);
+  mols = Array.from({length:N}, (_,i) => {
+    const x = W*(0.18 + 0.64*((i%colN)/Math.max(1,colN-1)));
+    const y = H*(0.24 + 0.50*(Math.floor(i/colN)/Math.max(1,rowN-1)));
+    const o = old[i];
+    if (o){ o.bx = x; o.by = y; return o; }
+    return { bx:x, by:y, x, y, v:START_V, decay:DECAY_BASE, flash:0, dead:false, broken:0,
+             drift:Math.random()*Math.PI*2, shake:0, word:pickItem(), a:null, parts:makeParts() };
+  });
+  mols.forEach(m => { if (!m.a){ m.a = analyze(m.word.w); m.parts = makeParts(); } });
+}
+window.addEventListener('resize', resize);
+
+const R_O = 17, R_H = 10, L_OH = 26;
+function makeParts(){
+  const a = 28 * Math.PI/180;
+  return {
+    h1: { dx:-Math.sin(a)*L_OH, dy: Math.cos(a)*L_OH },
+    h2: { dx: Math.sin(a)*L_OH, dy: Math.cos(a)*L_OH }
+  };
+}
+function phaseOf(v){ return v > SOLID_V ? 0 : (v > 0.3 ? 1 : 2); }
+const PHASE_TXT = ['❄ 固态/冰 · 晶格稳固','💧 液态/水 · 漂浮流动','💨 气态/雾 · 即将蒸发'];
+
+/* 球棍模型：键按记忆度逐段断裂直至完全消失 */
+function drawBond(x1,y1,x2,y2,v){
+  const seg = 6, dx=(x2-x1)/seg, dy=(y2-y1)/seg;
+  const alive = Math.max(0, Math.min(seg, Math.ceil((v-0.1)/0.2*seg)));
+  const thin = 0.45 + 0.55*Math.min(1, v/0.4);
+  const flick = v < 0.3 ? (0.3 + 0.7*Math.abs(Math.sin(tSec*7))) : 1;
+  ctx.save(); ctx.lineCap='round';
+  for (let i=0;i<seg;i++){
+    const on = i < alive;
+    const px = x1+dx*i, py = y1+dy*i;
+    if (on){
+      const pulse = 0.4 + 0.6*Math.abs(Math.sin(tSec*3 + i*1.3));
+      ctx.strokeStyle = 'rgba(43,43,43,' + (0.25 + 0.6*v*pulse*flick) + ')';
+      ctx.lineWidth = (1.6*thin) * (i===2||i===3 ? 1.25 : 1);
+    } else {
+      ctx.strokeStyle = 'rgba(150,150,150,.14)';
+      ctx.lineWidth = 1;
+    }
+    ctx.beginPath();
+    ctx.moveTo(px - dx*0.28, py - dy*0.28);
+    ctx.lineTo(px + dx*0.28, py + dy*0.28);
+    ctx.stroke();
+  }
+  if (alive > 0 && alive < seg){
+    const gx = x1+dx*alive, gy = y1+dy*alive;
+    ctx.strokeStyle = 'rgba(43,43,43,.5)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(gx-3,gy-3); ctx.lineTo(gx+3,gy+3);
+    ctx.moveTo(gx+3,gy-3); ctx.lineTo(gx-3,gy+3); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function atomCircle(x,y,r,fill,stroke,lw){
+  ctx.beginPath(); ctx.arc(x,y,Math.max(1,r),0,Math.PI*2);
+  if (fill){ ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke){ ctx.strokeStyle = stroke; ctx.lineWidth = lw||1; ctx.stroke(); }
+}
+
+function drawMol(m){
+  const ph = phaseOf(m.v);
+  const a = m.a, w = m.word;
+  const alpha = ph===2 ? 0.22 + 0.35*m.v : (0.5 + 0.5*m.v);
+  const s = m.broken > 0 ? (1 - m.broken) : 1;
+  const cx = m.x, cy = m.y;
+  const h1x = cx + m.parts.h1.dx, h1y = cy + m.parts.h1.dy;
+  const h2x = cx + m.parts.h2.dx, h2y = cy + m.parts.h2.dy;
+  const sh = m.shake > 0 ? (Math.random()-0.5)*m.shake*6 : 0;
+  const fr = 5*m.flash;
+
+  /* 键：断裂前逐段消失；断裂瞬间整条键消失、原子四散 */
+  if (m.broken <= 0){
+    drawBond(cx,cy,h1x,h1y+sh,m.v);
+    drawBond(cx,cy,h2x,h2y+sh,m.v);
+  } else {
+    const sp = m.broken * 26;   // 键已消失，只留渐隐的散开残影
+    ctx.save();
+    ctx.strokeStyle = 'rgba(150,150,150,' + (0.18*(1-m.broken)) + ')'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(h1x - sp, h1y - sp*0.6 + sh); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(h2x + sp, h2y - sp*0.6 + sh); ctx.stroke();
+    ctx.restore();
+  }
+
+  const ox = cx, oy = cy + sh;
+  atomCircle(ox, oy, R_O + fr, 'rgba(43,43,43,' + (alpha*(1-m.broken*0.6)) + ')', null);
+  if (alpha > 0.3){
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.55*alpha+0.35) + ')';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.font = '600 10px system-ui,sans-serif';
+    ctx.fillText((a.root||'').slice(0,6), ox, oy-2);
+    ctx.font = '8px system-ui,sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,.55)';
+    ctx.fillText('O', ox, oy+7);
+  }
+
+  const hShrink = m.broken > 0 ? m.broken*26 : 0;
+  const h1X = h1x - hShrink, h1Y = h1y - (m.broken>0?m.broken*16:0) + sh;
+  const h2X = h2x + hShrink, h2Y = h2y - (m.broken>0?m.broken*16:0) + sh;
+  atomCircle(h1X, h1Y, R_H + fr*0.4, '#fff',
+             'rgba(43,43,43,' + (0.3+0.55*m.v)*(1-m.broken) + ')', 1.2);
+  ctx.fillStyle = 'rgba(43,43,43,' + (0.5+0.4*m.v)*(1-m.broken*0.5) + ')';
+  ctx.font = '8px system-ui,sans-serif';
+  ctx.fillText((a.h1||'').slice(0,4), h1X, h1Y);
+
+  atomCircle(h2X, h2Y, R_H + fr*0.4, '#fff',
+             'rgba(43,43,43,' + (0.3+0.55*m.v)*(1-m.broken) + ')', 1.2);
+  ctx.fillStyle = 'rgba(43,43,43,' + (0.5+0.4*m.v)*(1-m.broken*0.5) + ')';
+  const lab = (w.w||'').length > 5 ? (w.w||'').slice(0,5)+'…' : (w.w||'');
+  ctx.fillText(lab, h2X, h2Y);
+
+  if (m.broken <= 0){
+    ctx.fillStyle = 'rgba(0,0,0,.06)'; ctx.fillRect(cx-16, cy+26, 32, 2);
+    ctx.fillStyle = 'rgba(43,43,43,' + (0.3+0.5*m.v) + ')'; ctx.fillRect(cx-16, cy+26, 32*Math.max(0,m.v), 2);
+  }
+}
+
+function drawBeaker(){
+  const W = cv.width/(window.devicePixelRatio||1), H = cv.height/(window.devicePixelRatio||1);
+  ctx.clearRect(0,0,W,H);
+  const top = H*0.10, bottom = H*0.98, pad = 16;
+  const y = bottom - (bottom-top)*water;
+  ctx.fillStyle = 'rgba(90,90,90,.05)';
+  ctx.fillRect(pad, y, W-pad*2, bottom-y);
+  ctx.strokeStyle = 'rgba(90,90,90,.16)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(pad,y); ctx.lineTo(W-pad,y); ctx.stroke();
+  ctx.strokeStyle = 'rgba(43,43,43,.22)';
+  ctx.beginPath();
+  ctx.moveTo(pad,top); ctx.lineTo(pad,bottom-8);
+  ctx.quadraticCurveTo(pad,bottom,pad+10,bottom);
+  ctx.lineTo(W-pad-10,bottom);
+  ctx.quadraticCurveTo(W-pad,bottom,W-pad,bottom-8);
+  ctx.lineTo(W-pad,top);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(150,150,150,.45)'; ctx.font='8px system-ui'; ctx.textAlign='left';
+  for (let i=1;i<=4;i++){
+    const yy = bottom - (bottom-top)*(i/5);
+    ctx.fillRect(pad,yy,5,1); ctx.fillText(i+'0', pad+8, yy+3);
+  }
+}
+
+let tSec = 0;
+function draw(){
+  drawBeaker();
+  const H = cv.height/(window.devicePixelRatio||1);
+  let phNow = 0;
+  mols.forEach(m => {
+    if (m.flash > 0) m.flash = Math.max(0, m.flash-0.05);
+    if (m.shake > 0) m.shake = Math.max(0, m.shake-0.04);
+    const ph = phaseOf(m.v);
+    phNow = Math.max(phNow, ph);
+    if (m.broken > 0){
+      m.broken = Math.min(1, m.broken + dt / BROKE_HOLD);
+    } else if (ph === 1){
+      m.x = m.bx + Math.sin(tSec*0.9 + m.drift)*12;
+      m.y = m.by + Math.cos(tSec*0.7 + m.drift)*9;
+    } else if (ph === 2){
+      m.y -= 0.3; m.x += Math.sin(tSec + m.drift)*0.4;
+      if (m.y < H*0.08) m.y = H*0.08;
+    } else { m.x = m.bx; m.y = m.by; }
+    drawMol(m);
+  });
+  phaseEl.textContent = mols.length && mols.every(m=>m.broken>0) ? '全部断键' : PHASE_TXT[phNow];
+}
+
+/* 命中区贴合球棍结构（氧球 + 两个氢球 + 键段包围盒） */
+function hitTest(mx,my){
+  for (let i=mols.length-1;i>=0;i--){
+    const m = mols[i];
+    if (m.dead || m.broken > 0) continue;
+    const h1x = m.x + m.parts.h1.dx, h1y = m.y + m.parts.h1.dy;
+    const h2x = m.x + m.parts.h2.dx, h2y = m.y + m.parts.h2.dy;
+    if (Math.hypot(m.x-mx,m.y-my) <= R_O+10 ||
+        Math.hypot(h1x-mx,h1y-my) <= R_H+9 ||
+        Math.hypot(h2x-mx,h2y-my) <= R_H+9 ||
+        (mx >= Math.min(m.x,h1x,h2x)-8 && mx <= Math.max(m.x,h1x,h2x)+8 &&
+         my >= Math.min(m.y,h1y,h2y)-8 && my <= Math.max(m.y,h1y,h2y)+8)){
+      return { m, ph: phaseOf(m.v) };
+    }
+  }
+  return null;
+}
+function flashMsg(msg){
+  const old = cv.parentElement.querySelector('.flashmsg');
+  if (old) old.remove();
+  const el = document.createElement('div');
+  el.className = 'flashmsg';
+  el.textContent = msg;
+  el.style.cssText = 'position:absolute;left:50%;top:14px;transform:translateX(-50%);' +
+    'font-size:11px;color:#8c8c8c;background:#fff;border:1px solid #d9d9d9;border-radius:4px;padding:3px 8px;z-index:5';
+  cv.parentElement.appendChild(el);
+  setTimeout(() => el.remove(), 900);
+}
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (over || paused) return;
+  const r = cv.getBoundingClientRect();
+  const mx = e.clientX - r.left, my = e.clientY - r.top;
+  const hit = hitTest(mx,my);
+  if (!hit) return;
+  if (hit.ph === 0){ flashMsg('固态晶格稳固，等它变成液态再点'); return; }
+  paused = true;
+  cur && (cur.mol = hit.m);
+  startOne(hit.m);
+});
+
+/* ============ 主循环：单实例 + dt 限幅，避免叠加卡顿 ============ */
+let rafId = null;
+function tick(ts){
+  if (!last) last = ts;
+  const dt = Math.min(0.032, Math.max(0, (ts-last)/1000));
+  last = ts;
+  if (!over && !paused){
+    tSec += dt;
+    let brokenNow = false;
+    mols.forEach(m => {
+      if (m.dead) return;
+      if (grace > 0) return;     // 开局缓冲，留出反应时间
+      m.v = Math.max(BREAK_AT, m.v - m.decay * dt * 60 * (phaseOf(m.v)===2 ? GAS_MULT : 1));
+      if (m.v <= BREAK_AT && m.broken <= 0){
+        m.broken = 0.001; m.shake = 1; brokenNow = true; m.brokeTimer = 0;
+      }
+      if (m.broken > 0){                       // 键一段段消失、原子四散（原过程保留）
+        m.brokeTimer = (m.brokeTimer || 0) + dt;
+        if (m.brokeTimer >= BROKE_HOLD && !m._counted){ m._counted = true; m.dead = true; end(false); }
+      }
+    });
+    water = Math.max(0.03, water - 0.004*dt);
+    left = Math.max(0, ROUNDS - answered);
+    clockEl.textContent = left + ' 题';
+  }
+  draw();
+  rafId = requestAnimationFrame(tick);
+}
+function startLoop(){
+  if (rafId) cancelAnimationFrame(rafId);
+  last = 0;
+  rafId = requestAnimationFrame(tick);
+}
+
+/* ============ 结算 ============ */
+function end(win){
+  if (over) return;
+  over = true; paused = true;
+  const list = Object.keys(wrongMap).map(k=>wrongMap[k]).sort((a,b)=>b.n-a.n);
+  wrongList.innerHTML = list.length
+    ? list.map(x => '<li><b>'+x.w+'</b> <span style="color:#8c8c8c">'+x.ipa+'</span> — '+x.cn+' <em>×'+x.n+'</em></li>').join('')
+    : '<li class="empty">本局全对，没有错词，化学键全部守住。</li>';
+  $('ovTitle').textContent = win ? '一轮完成 · 键全部守住' : '断键 · 原子四散';
+  $('ovDesc').textContent = win
+    ? '答满 '+ROUNDS+' 题且没有任何分子断键。答对后键段补齐、变粗，水位上升——这就是"复习让记忆更稳固"的可视化。'
+    : '有分子的记忆键彻底断开，氢氧原子四散，对应艾宾浩斯曲线里"永久遗忘"的尾巴。下方错词正是没守住的地方。';
+  $('finalScore').textContent = score;
+  $('finalMax').textContent = maxCombo;
+  $('finalWrong').textContent = list.length;
+  $('btnWrongMode').textContent = '错词模式：' + (wrongMode ? '开' : '关');
+  overlay.classList.add('show');
+}
+
+/* Bug3 修复：完整重置，不残留断键/死亡/旧计时标记 */
+function reset(keepWrong){
+  score = 0; combo = 0; maxCombo = 0; answered = 0; left = ROUNDS;
+  over = false; grace = GRACE;; paused = false; tSec = 0; water = 0.4;
+  for (const k in wrongMap) delete wrongMap[k];
+  if (!keepWrong) wrongPool = [];
+  scoreEl.textContent = '0'; comboEl.textContent = '0'; clockEl.textContent = ROUNDS + ' 题';
+  mask.classList.remove('show');
+  overlay.classList.remove('show');
+  mols.forEach(m => {
+    m.dead = false; m.broken = 0; m._counted = false;
+    m.v = START_V; m.decay = DECAY_BASE;
+    m.flash = 0; m.shake = 0;
+    m.word = pickItem(); m.a = analyze(m.word.w); m.parts = makeParts();
+    m.x = m.bx; m.y = m.by;
+  });
+  cur = null;
+  last = 0;
+}
+
+/* ============ 事件（委托绑定，不随重绘丢失） ============ */
+$('segLv').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  [...e.currentTarget.children].forEach(c => c.classList.toggle('on', c===b));
+  LEVEL = +b.dataset.v;
+  wrongMode = false; wrongPool = [];
+  if (!over && !paused) mols.forEach(m => { if (!m.dead && !m.broken){ m.word = pickItem(); m.a = analyze(m.word.w); m.parts = makeParts(); } });
+});
+$('segDir').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  [...e.currentTarget.children].forEach(c => c.classList.toggle('on', c===b));
+  DIR = b.dataset.d;
+  if (!over && !paused) mols.forEach(m => { if (!m.dead && !m.broken){ m.word = pickItem(); m.a = analyze(m.word.w); m.parts = makeParts(); } });
+});
+$('segStrict').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  [...e.currentTarget.children].forEach(c => c.classList.toggle('on', c===b));
+  STRICT = b.dataset.s === '1';
+  if (STRICT && pool().length === 0){ STRICT = false; flashMsg('当前难度无可拆解词，已切回全部'); }
+  if (!over && !paused) mols.forEach(m => { if (!m.dead && !m.broken){ m.word = pickItem(); m.a = analyze(m.word.w); m.parts = makeParts(); } });
+});
+$('quizClose').addEventListener('click', closeMask);
+$('overlay').addEventListener('click', e => {
+  if (e.target.closest('#btnWrong')){
+    const list = Object.keys(savedWrong).map(k=>savedWrong[k]).sort((a,b)=>b.n-a.n);
+    if (!list.length){ flashMsg('还没有错词，先玩一局'); return; }
+    wrongMode = true; wrongPool = list.map(x => x.w);
+    reset(true); wrongMode = true; wrongPool = list.map(x => x.w);
+    mols.forEach(m => { m.word = pickItem(); m.a = analyze(m.word.w); m.parts = makeParts(); });
+    return;
+  }
+  if (e.target.closest('#btnWrongMode')){
+    wrongMode = !wrongMode;
+    if (wrongMode && !wrongPool.length){
+      const list = Object.keys(savedWrong).map(k=>savedWrong[k]);
+      wrongPool = list.length ? list.map(x=>x.w) : LISTS[6].slice(0,20).map(v=>v.w);
+    }
+    e.target.closest('#btnWrongMode').textContent = '错词模式：' + (wrongMode ? '开' : '关');
+    return;
+  }
+  if (e.target.closest('#restartBtn')){ reset(true); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMask(); });
+
+/* ============ 启动（只一次） ============ */
+if (!booted){
+  booted = true;
+  resize();
+  clockEl.textContent = ROUNDS + ' 题';
+  startLoop();
+}
+
+})();
+</script>
+</body>
+</html>
